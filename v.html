@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>產業分析</title>
+<style>body{margin:0 auto;max-width:760px;padding:20px 16px 40px;font:16px/1.7 "Noto Sans TC",system-ui,sans-serif;color:#14161a;background:#fff}h1{font-size:26px;line-height:1.25;color:#0b5d63}h2{font-size:20px;margin-top:28px;padding-top:10px;border-top:1px solid #dfe3e6}table{border-collapse:collapse;font-size:14px;display:block;overflow-x:auto;margin:10px 0}th,td{border:1px solid #dfe3e6;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f3f6f6}blockquote{margin:10px 0;padding:4px 14px;border-left:3px solid #0b5d63;color:#5d646c}a{color:#0b5d63}img.tbl{display:block;max-width:100%;height:auto;margin:12px 0;border-radius:6px}.note{color:#5d646c}</style>
+</head><body>
+<div id="out"><p class="note">載入中…</p></div>
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js"></script>
+<script>
+// 研究看板「手動篩選」分享的閱讀頁：?s=代號&k=段落代碼（以 . 分隔）。資料在 data/{代號}.json（已過濾定錨付費內容與個人備註）。
+function tablePng(tb){
+  const rows = [...tb.rows].map(r => [...r.cells].map(c => c.textContent.replace(/\s+/g,' ').trim()));
+  const W = 720, PAD = 8, LH = 22, F = '15px "Noto Sans TC",system-ui,sans-serif', FB = '700 '+F;
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+  const n = Math.max(...rows.map(r=>r.length));
+  cx.font = F;
+  const want = Array.from({length:n}, (_,k) => Math.max(...rows.map(r => cx.measureText(r[k]||'').width)) + PAD*2);
+  const minW = 70, tot = want.reduce((a,b)=>a+b,0);
+  let cw = want.map(w => Math.max(minW, tot>W ? w*W/tot : w));
+  const sc = W / cw.reduce((a,b)=>a+b,0); if (tot>W || sc<1) cw = cw.map(w=>w*sc);
+  const wrap = (t, w, font) => { cx.font = font; const out=[]; let cur='';
+    for (const ch of t) { if (cx.measureText(cur+ch).width > w-PAD*2 && cur) { out.push(cur); cur=ch; } else cur+=ch; }
+    out.push(cur); return out; };
+  const lay = rows.map((r,i) => r.map((t,k) => wrap(t, cw[k], i===0?FB:F)));
+  const rh = lay.map(r => Math.max(...r.map(c=>c.length))*LH + PAD*2);
+  const H = rh.reduce((a,b)=>a+b,0), Wt = cw.reduce((a,b)=>a+b,0), S = 2;
+  cv.width = Math.ceil(Wt*S)+2; cv.height = Math.ceil(H*S)+2; cx.scale(S,S); cx.translate(.5,.5);
+  cx.fillStyle = '#fff'; cx.fillRect(0,0,Wt,H);
+  let y = 0;
+  lay.forEach((r,i) => { let x = 0;
+    cx.fillStyle = i===0 ? '#e3efef' : (i%2 ? '#fff' : '#f7f9f9'); cx.fillRect(0,y,Wt,rh[i]);
+    r.forEach((ls,k) => { cx.font = i===0?FB:F; cx.fillStyle = i===0 ? '#0b5d63' : '#14161a';
+      ls.forEach((t,q) => cx.fillText(t, x+PAD, y+PAD+LH*(q+1)-6)); x += cw[k]; });
+    y += rh[i]; });
+  cx.strokeStyle = '#cfd6da'; cx.lineWidth = 1;
+  y = 0; for (let i=0;i<=rh.length;i++){ cx.beginPath(); cx.moveTo(0,y); cx.lineTo(Wt,y); cx.stroke(); y += rh[i]||0; }
+  let x = 0; for (let k=0;k<=n;k++){ cx.beginPath(); cx.moveTo(x,0); cx.lineTo(x,H); cx.stroke(); x += cw[k]||0; }
+  return {src: cv.toDataURL('image/png'), alt: rows.map(r=>r.join('｜')).join('\n'), w: Math.ceil(Wt)};
+}
+
+(async () => {
+  const out = document.getElementById('out');
+  const q = new URLSearchParams(location.search), sid = q.get('s') || '', keys = (q.get('k') || '').split('.').filter(Boolean);
+  if (!/^\d{4}$/.test(sid)) { out.innerHTML = '<p class="note">網址不完整。</p>'; return; }
+  let d;
+  try { d = await (await fetch('data/' + sid + '.json', {cache: 'no-cache'})).json(); }
+  catch (e) { out.innerHTML = '<p class="note">找不到這份分析。</p>'; return; }
+  const secs = keys.length ? keys.map(k => d.secs.find(x => x.key === k)).filter(Boolean) : d.secs.filter(x => x.on);
+  const md = `# ${d.name} ${d.sid} 產業分析\n\n整理日期 ${d.date}。僅供研究討論，不構成投資建議。\n\n` + secs.map(x => x.md).join('\n\n');
+  document.title = `${d.name} ${d.sid} 產業分析`;
+  const html = DOMPurify.sanitize(marked.parse(md), {FORBID_TAGS: ['style','form','input','button','select','textarea','script'], FORBID_ATTR: ['style']});
+  out.innerHTML = html;
+  out.querySelectorAll('table').forEach(tb => { const p = tablePng(tb); const img = document.createElement('img');
+    img.src = p.src; img.alt = p.alt; img.width = p.w; img.className = 'tbl'; tb.replaceWith(img); });
+  if (keys.length && secs.length < keys.length) out.insertAdjacentHTML('beforeend', '<p class="note">部分段落已在報告更新後改名或移除。</p>');
+})();
+</script>
+</body></html>
