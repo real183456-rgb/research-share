@@ -47,6 +47,8 @@ pref.sub = pref.sub || {on:true, list:[{k:'kdj'},{k:'fi'}]};
 Object.assign(pref, {iv:'D', log:false, keep:false, side:false}); pref.ma.on = pref.bb.on = pref.sub.on = false;     // 每次打開都從乾淨的日 K 開始；參數設定保留
 let chipFetch = null, onPaint = null, snap = null, sym = pref.sym, daily = [], bars = [], items = [], meta = {}, undoS = [], redoS = [];
 let tool = 'cursor', draft = null, sel = null, drag = null, hideAll = false, step = DAY, intraday = false;
+/* 歷史模式：asof 是「當作最新一天」的日期。daily 直接截到那天，指標、週月線、型態都拿不到之後的資料 */
+let asof = null, histOn = false; const cut = a => asof==null ? a : a.filter(b => (b.t??b[0]) < asof+DAY), vk = () => asof==null ? sym : sym+'@';
 const savePref = () => store.set('pref', pref);
 
 /* ---------- 圖表 ---------- */
@@ -113,7 +115,7 @@ function toPoint(x, y, e, kind){
 
 /* ---------- 成交量分布 VRVP／FRVP ---------- */
 pref.vp = {on:false, rows:50, va:70, mode:'ud', side:'left', w:30, rw:60, ext:false, src:'range', ...pref.vp, on:false};
-pref.vr = pref.vr || {};             // 每檔股票各自記住 VRVP 區間
+pref.vr = pref.vr || {}; for(const k in pref.vr) if(k.endsWith('@')) delete pref.vr[k];             // 每檔股票各自記住 VRVP 區間
 let vdrag = null;
 let foreign = null; const vpCache = new Map(), POC = '#e08a00';
 function profile(t0, t1){             // 一律用最細的原始 K 棒計算，週線月線畫面也一樣
@@ -149,11 +151,11 @@ function vpBars(ctx, f, x, dir, W){
   }
 }
 function vpTag(ctx, s, x, y, c, al){ ctx.font = '600 13px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'; ctx.textAlign = 'left'; const w = ctx.measureText(s).width, l = al==='right' ? x-w-4 : x+4; ctx.fillStyle = alpha(C.bg,.85); ctx.fillRect(l-3, y-15, w+6, 16); ctx.fillStyle = c; ctx.fillText(s, l, y-3) }
-const vrNow = () => vdrag && vdrag.cur || pref.vr[sym];
+const vrNow = () => vdrag && vdrag.cur || pref.vr[vk()];
 const mkRange = (i, j) => { const L = bars.length-1, c = v => Math.max(0, Math.min(L, v)), a = c(Math.min(i,j)), b = c(Math.max(i,j)); return {a:bars[a].t, b:pref.iv==='D' ? bars[b].t : Math.floor(barEnd(b)/DAY)*DAY} };
 const vrX = r => { const s = xAt(1)-xAt(0); return {x0:xAt(idx(r.a))-s/2, x1:xAt(idx(r.b))+s/2} };
 function vrHit(p, touch){            // 兩側邊線可調整，下方標籤可整段移動
-  const r = pref.vr[sym]; if(!pref.vp.on || pref.vp.src!=='range' || !r || hideAll) return null; const {x0,x1} = vrX(r), R = touch?16:6;
+  const r = pref.vr[vk()]; if(!pref.vp.on || pref.vp.src!=='range' || !r || hideAll) return null; const {x0,x1} = vrX(r), R = touch?16:6;
   const dl = Math.abs(p.x-x0), dr = Math.abs(p.x-x1); if(Math.min(dl,dr) <= R) return dl < dr ? 'a' : 'b';
   return p.x>x0 && p.x<x1 && Math.abs(p.y-(paneH()-16)) < (touch?18:12) ? 'move' : null;
 }
@@ -162,7 +164,7 @@ function vrMove(p){
 }
 function vrDone(){
   const v = vdrag; vdrag = null; if(!v.moved){ if(v.m==='new') hint('請按住滑鼠左鍵，從起點拖曳到終點'); return poke() }
-  pref.vr[sym] = v.cur; pref.vp.src = 'range'; pref.vp.on = true; savePref(); vpUi(); if(v.m==='new') setTool('cursor'); poke();
+  pref.vr[vk()] = v.cur; pref.vp.src = 'range'; pref.vp.on = true; savePref(); vpUi(); if(v.m==='new') setTool('cursor'); poke();
 }
 function paintVPBack(ctx, W){
   paintBB(ctx);
@@ -383,7 +385,7 @@ box.addEventListener('pointerdown', e => {
   if(tool==='vrange'){ vdrag = {m:'new', i0:Math.round(iAt(p.x)), x:p.x}; lockPan(true); vrMove(p); return }
   if(tool==='cursor'){
     const h = hit(p.x, p.y, e.pointerType==='touch'), vh = h && h.h>=0 ? null : vrHit(p, e.pointerType==='touch');
-    if(vh){ const r = pref.vr[sym], ia = idx(r.a), ib = idx(r.b); vdrag = {m:vh, x:p.x, ia, ib, i0:vh==='a'?ib:vh==='b'?ia:Math.round(iAt(p.x)), cur:r}; sel = null; lockPan(true); ui(); poke(); return }
+    if(vh){ const r = pref.vr[vk()], ia = idx(r.a), ib = idx(r.b); vdrag = {m:vh, x:p.x, ia, ib, i0:vh==='a'?ib:vh==='b'?ia:Math.round(iAt(p.x)), cur:r}; sel = null; lockPan(true); ui(); poke(); return }
     if(h){ sel = h.d.id; if(!h.d.lock){ drag = {...h, x:p.x, y:p.y, o:h.d.pts.map(q => ({...q, ...px(q), i:idx(q.t)})), snap:JSON.stringify(items), moved:false}; lockPan(true) } }
     else down = {...p, clear:true};
     ui(); poke(); return;
@@ -446,9 +448,9 @@ const redo = () => { if(redoS.length){ undoS.push(JSON.stringify(clean(items)));
 const removeItem = id => { push(); items = items.filter(d => d.id!==id); if(sel===id) sel = null; changed() };
 function changed(){
   if(!items.some(d => d.id===sel)) sel = null;
-  meta.updated = Date.now(); meta.dirty = true; persist(); ui(); poke(); syncSoon();
+  meta.updated = Date.now(); meta.dirty = true; persist(); ui(); poke(); if(asof==null) syncSoon();
 }
-const persist = (s = sym, it = items, m = meta) => store.set('draw:'+s, {items:clean(it), ...m}) || status('瀏覽器空間不足，畫線沒有存到本機。');
+const persist = (s = sym, it = items, m = meta) => asof!=null || store.set('draw:'+s, {items:clean(it), ...m}) || status('瀏覽器空間不足，畫線沒有存到本機。');
 
 const IX = {TAIEX:'加權指數', TXF:'台指期近'}, isIx = s => !!IX[code(s)];    // 指數與期貨：沒有個股籌碼、報告與部位計算
 const code = s => (s.match(/^(\d{4,6}[A-Z]?|TAIEX|TXF)(?=\s|$)/)||[])[1], quoteAt = {}; let due = {}, ready = false;
@@ -462,10 +464,10 @@ if(priv) Object.assign(SAY, {wait:'正在連線到你的 Claude 帳號。', ok:'
 let busy = Promise.resolve();
 function sync(){ busy = busy.then(doSync, doSync); return busy }
 async function doSync(){
-  const s = sym; if(s===DEMO) return status(SAY.demo); if(!db) return status(SAY[dbState]);
+  const s = sym; if(asof!=null) return status('歷史模式：這裡畫的線只供練習，離開後不會保留。原本的畫線沒有改變。'); if(s===DEMO) return status(SAY.demo); if(!db) return status(SAY[dbState]);
   try{
     const snap = await docOf(s).get(); if(snap.metadata && snap.metadata.fromCache) throw 0;
-    if(s!==sym) return;
+    if(s!==sym || asof!=null) return;
     const r = snap.exists ? snap.data() : null;
     if(r && r.updated!==meta.base){
       const remote = JSON.parse(r.items);
@@ -476,7 +478,7 @@ async function doSync(){
       } else return syncSoon();
     }
     if(meta.dirty){ const u = meta.updated; await docOf(s).set({symbol:s, updated:u, items:JSON.stringify(clean(items))});
-      if(s===sym){ meta.base = u; if(meta.updated===u) meta.dirty = false; else syncSoon(); persist() }
+      if(s===sym && asof==null){ meta.base = u; if(meta.updated===u) meta.dirty = false; else syncSoon(); persist() }
       else { const o = store.get('draw:'+s); if(o){ o.base = u; if(o.updated===u) o.dirty = false; store.set('draw:'+s, o) } } }
     status(SAY.ok);
   }catch{ status(SAY.off) }
@@ -549,7 +551,7 @@ function bar(){
   if(!d.lock && FLIP.includes(d.type)) k.push(ic('M12 3v18M9 7L3 17h6zM15 7l6 10h-6z', '左右翻轉', () => edit(x => turn(x,'h'))), ic('M3 12h18M7 9L17 3v6zM7 15l10 6v-6z', '上下翻轉', () => edit(x => turn(x,'v'))));
   if(own && !['brush','vline'].includes(d.type)) k.push(el('input', {id:'txt', value:d.text||'', placeholder:'文字標註', ariaLabel:'文字標註', maxLength:60, onchange(){ edit(x => x.text = this.value) }, onkeydown(e){ if(e.key==='Enter') this.blur() }}));
   if(['long','short'].includes(d.type)) k.push(el('label', {}, '最多虧損', el('input', {id:'risk', type:'number', min:1, value:d.risk||10000, onchange(){ edit(x => x.risk = Math.max(1, +this.value||10000)) }}), '元'));
-  if(['hline','trend','ray','ext','channel','frvp'].includes(d.type) && code(sym)){ const b2 = el('button', {textContent:'到價提醒', onclick(){
+  if(['hline','trend','ray','ext','channel','frvp'].includes(d.type) && code(sym) && asof==null){ const b2 = el('button', {textContent:'到價提醒', onclick(){
       if(d.alert) return edit(x => { x.alert = false; x.side = null });
       if(withDaily(sym, () => nowVal(d))==null) return hint('這條線沒有延伸到今天，請改用射線、延伸線或水平線');
       if(window.Notification && Notification.permission==='default') Notification.requestPermission(); beepReady();
@@ -591,7 +593,7 @@ function layoutTick(){                // 窗格高度改變時，讓提示列與
 function legend(b){
   b = b || bars.at(-1); const L = $('leg'); if(!b) return L.replaceChildren();
   const i = idx(b.t), pv = bars[i-1], ch = pv ? b.c-pv.c : 0, m = el('span', {textContent:`${ch>=0?'+':''}${fmt(rp(ch))}（${pct(pv?ch/pv.c*100:0)}）`}); m.style.color = ch>=0?C.up:C.down;
-  L.replaceChildren(el('b', {textContent:sym}), ...[['開',b.o],['高',b.h],['低',b.l],['收',b.c]].map(([n,v]) => el('span', {textContent:`${n} ${fmt(v)}`})), m, el('small', {textContent:dstr(b.t)+(sym===DEMO?'　隨機產生的示範行情，不是真實股價':quoteAt[sym]&&b===bars.at(-1)?'　報價 '+quoteAt[sym]:'')}), ...mainLegend(i));
+  L.replaceChildren(el('b', {textContent:sym}), ...[['開',b.o],['高',b.h],['低',b.l],['收',b.c]].map(([n,v]) => el('span', {textContent:`${n} ${fmt(v)}`})), m, el('small', {textContent:dstr(b.t)+(sym===DEMO?'　隨機產生的示範行情，不是真實股價':quoteAt[sym]&&asof==null&&b===bars.at(-1)?'　報價 '+quoteAt[sym]:'')}), ...mainLegend(i));
 }
 chart.subscribeCrosshairMove(p => { hoverI = p.time!=null && p.logical!=null && bars[p.logical] ? p.logical : null; legend(hoverI==null ? null : bars[hoverI]); subLegend() });
 
@@ -621,14 +623,15 @@ function show(){
   chart.applyOptions({timeScale:{timeVisible:intraday}}); chart.priceScale('right').applyOptions({autoScale:true});
   const n = Math.min(bars.length, Math.max(50, Math.round(ts.width()/7))); ts.setVisibleLogicalRange({from:bars.length-n, to:bars.length+Math.max(6,Math.round(n*(pref.pv.on?.24:.12)))}); legend(); ui(); poke();
 }
+const allBars = () => sym===DEMO ? demo() : store.get('bars:'+sym, []).map(([t,o,h,l,c,v]) => ({t,o,h,l,c,v}));
 function load(s){
   dvClose(); if(s!==DEMO && !syms().includes(s)) s = DEMO;
   if(chipSym!==s){ chips = {d:{}}; chipMsg = ''; chipSym = null }     // 不沿用上一檔的籌碼
-  sym = pref.sym = s; savePref(); daily = s===DEMO ? demo() : (store.get('bars:'+s, []).map(([t,o,h,l,c,v]) => ({t,o,h,l,c,v})));
-  const o = store.get('draw:'+s, null); items = o ? o.items : []; meta = o ? {updated:o.updated, base:o.base, dirty:o.dirty} : {};
-  undoS = []; redoS = []; sel = null; draft = null; vdrag = null; fillSyms(); show(); holdUi();
-  if(pref.vp.on && pref.vp.src==='range' && !pref.vr[s]) hint('VRVP：這檔股票還沒選區間，請從「VRVP」的參數面板拖曳選取');
-  if(s===DEMO && !o){ auto('sr'); auto('tl'); undoS = []; sel = null; ui() }
+  sym = pref.sym = s; savePref(); const all = allBars(); if(asof!=null && !cut(all).length){ asof = null; hint('這檔在那一天還沒有日線，已回到最新') } daily = cut(all);
+  const o = asof==null ? store.get('draw:'+s, null) : null; items = o ? o.items : []; meta = o ? {updated:o.updated, base:o.base, dirty:o.dirty} : {};
+  undoS = []; redoS = []; sel = null; draft = null; vdrag = null; fillSyms(); show(); holdUi(); if(asof!=null && intraday) return histGo(null); histUi();
+  if(pref.vp.on && pref.vp.src==='range' && !pref.vr[vk()]) hint('VRVP：這檔股票還沒選區間，請從「VRVP」的參數面板拖曳選取');
+  if(s===DEMO && !o && asof==null){ auto('sr'); auto('tl'); undoS = []; sel = null; ui() }
   loadChips(s); sync(); if(ready){ due[s] = 0; (hasKey ? history(s) : Promise.resolve()).then(pollQuotes) }
 }
 function pdate(s){
@@ -803,7 +806,7 @@ async function loadChips(s){
   if(chipFetch && pref.sub.on){ const need = [...new Set(pref.sub.list.map(x => SUBS[x.k].ds).filter(Boolean))]; if(need.length) await chipFetch(s, need) }
 }
 function chipVals(o){                 // 對齊到目前週期的每根 K 棒：餘額取期末，買賣超與賣出取加總
-  const D = SUBS[o.k], m = chips.d[D.src] || {}, days = Object.keys(m).map(Number).sort((a,b) => a-b), out = Array(bars.length).fill(null); if(!days.length) return null; let j = 0;
+  const D = SUBS[o.k], m = chips.d[D.src] || {}, days = Object.keys(m).map(Number).filter(t => asof==null || t<asof+DAY).sort((a,b) => a-b), out = Array(bars.length).fill(null); if(!days.length) return null; let j = 0;
   for(let i = 0; i < bars.length; i++){
     const a = Math.floor(bars[i].t/DAY)*DAY, e = pref.iv==='D' ? a+DAY : i+1<bars.length ? bars[i+1].t : Infinity; while(j < days.length && days[j] < a) j++; let q = j, s = null;
     while(q < days.length && days[q] < e){ s = D.bal ? m[days[q]] : (s||0)+m[days[q]]; q++ }
@@ -972,14 +975,14 @@ const dvMark = (q, f) => q.m ? q.m : q.st==null ? ['?','沒資料','m'] : f.div 
   q.k==='ad' ? ['–','沒有背離','m'] : q.k==='loc' ? (q.st ? ['✓','在附近','ok'] : ['–','不在附近','m']) : !q.st ? ['–','中性','m'] : (q.st>0)===!f.up ? ['▲','偏多','y'] : ['▼','偏空','n'];
 const dvPress = () => { for(const [id,k,t] of [['dvrun','dv',0],['dvtour','dv',1],['tarun','ta',0],['tatour','ta',1]]) $(id).setAttribute('aria-pressed', !!dv && (dv.kind||'dv')===k && !!dv.step===!!t) };
 function dvShow(){
-  const R = dv.R, B = $('dvb'), s = dv.step, p = (t, c) => el('p', {textContent:t, className:c||''}), btn = (t, f, c) => el('button', {textContent:t, onclick:f, className:c||''}); if($('dv').hidden){ $('dv').hidden = false; winPut('dv') } dvPress(); $('dvask').hidden = !(priv && priv.chat && dv.kind==='ta' && R.P);
+  const R = dv.R, B = $('dvb'), s = dv.step, p = (t, c) => el('p', {textContent:t, className:c||''}), btn = (t, f, c) => el('button', {textContent:t, onclick:f, className:c||''}); if($('dv').hidden){ $('dv').hidden = false; winPut('dv') } dvPress(); $('dvask').hidden = !(priv && priv.chat && dv.kind==='ta' && R.P); $('dvhist').hidden = dv.kind!=='ta' || intraday;
   $('dvt').textContent = `${sym}・${s ? (s<=(R.P||[]).length ? `逐步解讀 ${s}／${R.P.length}` : '逐步解讀・總結') : dv.kind==='ta' ? '盤勢解讀' : 'A/D 背離分析'}`;
   if(R.err) return B.replaceChildren(p(R.err));
   const N = R.P.length, isTa = dv.kind==='ta', list = () => el('ol', {className:'dvl'}, ...R.P.map((q,i) => { const [m,t,c] = dvMark(q, R.f); return el('li', {}, el('button', {title:'看這一步的說明', onclick:() => dvStep(i+1)}, el('i', {textContent:m, className:c}), el('span', {textContent:q.t}), el('small', {textContent:t}))) }));
   if(s && s<=N){ const q = R.P[s-1], [m,t,c] = dvMark(q, R.f);
     B.replaceChildren(el('h3', {textContent:`${s}. ${q.t}`}), el('h4', {textContent:'看什麼'}), p(q.look), el('h4', {textContent:'現在的狀況'}), p(q.now), el('div', {className:'dvr '+c}, el('b', {textContent:`${m} ${t}`}), ...q.why.split('\n').map(x => p(x))),
       el('div', {className:'row'}, btn('上一步', () => dvStep(s-1)), btn(s===N?'看總結':'下一步', () => dvStep(s+1), 'pri'), btn('回到結論', () => dvStep(0)))); }
-  else if(isTa) B.replaceChildren(...taBody(R), el('div', {className:'row ft'}, btn(s?'再看一次步驟':'一步一步帶我看', () => dvStep(1), 'pri'), btn('把線留在圖上', taKeep), ...(linked() ? [] : [btn(R.h?'修改持股':'輸入持股', () => $('holdb').click())])));
+  else if(isTa) B.replaceChildren(...taBody(R), el('div', {className:'row ft'}, btn(s?'再看一次步驟':'一步一步帶我看', () => dvStep(1), 'pri'), btn('把線留在圖上', taKeep), ...(linked() || asof!=null ? [] : [btn(R.h?'修改持股':'輸入持股', () => $('holdb').click())])));
   else B.replaceChildren(el('h3', {textContent:R.head}), p(R.sum), el('div', {className:'dvr'}, el('b', {textContent:'建議'}), p(R.act)), list(),
       ...(R.f.div ? [el('p', {textContent:R.up ? DVS.up : DVS.dn, className:'dvh'})] : []), p(`日線資料到 ${dstr(daily.at(-1).t)}${dv.msg?'；'+dv.msg:''}。這是依固定規則算出的解讀，買賣仍由你決定。`, 'dvh'),
       el('div', {className:'row'}, btn(s?'再看一次步驟':'一步一步帶我看', () => dvStep(1), 'pri'), btn(s?'回到原本畫面':'關閉', s ? () => dvStep(0) : dvClose)));
@@ -1104,17 +1107,20 @@ const TAP = {'U 形底突破':[405,3.4,7.8,1],'W 底突破':[826,1.6,3.7,0],'頭
 const TAC = {up:'#c2410c', dn:'#0f766e', cost:'#2563eb', stop:'#dc2626', trail:'#9333ea', zone:'#0891b2', tg:'#a16207', line:'#64748b'};
 const TAW = {'W 底':'兩個低點差不多高，站上中間的高點（頸線）才算完成','M 頭':'兩個高點差不多高，跌破中間的低點（頸線）才算完成','頭肩底':'中間低點最低、左右較高，站上頸線才算完成','頭肩頂':'中間高點最高、左右較低，跌破頸線才算完成','杯柄':'先走出圓弧底，再小幅回檔整理（柄），突破右杯緣才算完成','U 形底':'慢慢築出圓弧底，站上左緣才算完成','上升楔形':'高低點都墊高，但越走越窄，代表追價力道變弱','下降楔形':'高低點都下降，但越走越窄，代表賣壓變小','上升通道':'高低點沿著兩條平行線往上','下降通道':'高低點沿著兩條平行線往下','上升三角形':'上緣是平的、低點墊高，買方越來越積極','下降三角形':'下緣是平的、高點下降，賣方越來越積極','對稱三角形':'高點下降、低點墊高，等待方向','擴散型態':'上下震幅越來越大，方向不穩定','區間震盪':'在差不多的上下緣之間來回','橫盤整理':'在很窄的範圍內整理'};
 const holdAll = () => store.get('hold', {list:{}}), holdOf = s => holdAll().list[code(s)] || null, S0 = p => tick(p).toLocaleString('zh-TW'), YN = v => (v>=0?'+':'−')+Math.abs(Math.round(v)).toLocaleString('zh-TW')+' 元', lot = n => n>=1000 ? `${+(n/1000).toFixed(2)} 張` : `${Math.round(n)} 股`;
-let bench = null;
+let b50 = null;                         // 0050 日線，算相對強度用；歷史模式同樣截到那天
+const benchNow = () => { const b = cut(b50||[]); return b.length>60 ? b.at(-1)[4]/b.at(-61)[4]-1 : null };
+async function benchLoad(){ const from = (asof??Date.now()/1000)-130*DAY; if(isIx(sym) || !code(sym) || b50 && b50.from<=from+DAY || asof==null && holdOf(sym)) return; try{ const b = await candles('0050', ymd(new Date(from*1000))); if(b.length){ b.from = from; b50 = b } }catch{} }
 const biasM = (s, a = '偏多', b = '偏空', m = '整理') => s==null ? ['?','資料不足','m'] : s>0 ? ['▲',a,'y'] : s<0 ? ['▼',b,'n'] : ['–',m,'m'];
-function taClosed(kind){ const L = daily.at(-1).t, n = twNow(), today = Math.floor(n/864e5)*DAY, done = today>L || n.getUTCHours()*60+n.getUTCMinutes()>=815, wk = t => Math.floor((t/DAY+3)/7), mo = t => new Date(t*1000).toISOString().slice(0,7); if(kind==='w') return wk(today)>wk(L) || done && new Date(L*1000).getUTCDay()===5; let x = L+DAY; while(isWk(x)) x += DAY; return mo(today)>mo(L) || done && mo(x)!==mo(L) }
+function taClosed(kind){ const L = daily.at(-1).t, n = twNow(), today = asof!=null ? L : Math.floor(n/864e5)*DAY, done = asof!=null || today>L || n.getUTCHours()*60+n.getUTCMinutes()>=815, wk = t => Math.floor((t/DAY+3)/7), mo = t => new Date(t*1000).toISOString().slice(0,7); if(kind==='w') return wk(today)>wk(L) || done && new Date(L*1000).getUTCDay()===5; let x = L+DAY; while(isWk(x)) x += DAY; return mo(today)>mo(L) || done && mo(x)!==mo(L) }
 function taAdj(){ const m = chips.d.div||{}, E = Object.keys(m).map(Number), F = Array(bars.length).fill(1); let f = 1; for(let i = bars.length-1; i > 0; i--){ F[i] = f; for(const e of E) if(e<=bars[i].t && e>bars[i-1].t && m[e]>.3 && m[e]<=1) f *= m[e] } F[0] = f; return F }
 function taChip(k){                    // 最近 k 天：法人合計、占成交量、融資變化
   const z = bars.length-1, a = Math.max(0,z-k+1), fi = dvSum('fi',a,z), it = dvSum('it',a,z), v = bars.slice(a).reduce((s,b) => s+b.v/1000,0), net = fi==null&&it==null ? null : (fi||0)+(it||0), m0 = dvLast('mb',Math.max(0,a-1)), m1 = dvLast('mb',z), r = net==null||!v ? null : net/v*100;
   return {k, fi, it, net, r, s:r==null ? null : r>=3 ? 1 : r<=-3 ? -1 : 0, mg:m0&&m1&&m0.v>0 ? (m1.v/m0.v-1)*100 : null};
 }
+const chipFrom = () => { const k = Object.keys(chips.d.fi||{}); return k.length ? Math.min(...k.map(Number)) : 0 };
 function taAnalyse(){
-  const z = bars.length-1; if(z < 130) return {err:'日線不到 130 根，資料太短，無法判斷趨勢與型態。請重新用「新增股票」下載 1 年以上。'};
-  const F = taAdj(), T = taTrend(F, taClosed), c = bars[z].c, A = T.atr, ps = taPatterns(A), pat = ps[0]||null, Z = taLevels(T, pat, bars.some(b => b.v>0) ? pullLevels(bars, pref.pv).lv : null), g = taPlan(T, pat, Z), K = [5,20,60].map(taChip), h = holdOf(sym);
+  const z = bars.length-1; if(z < 130) return {err:asof!=null ? '這天以前的日線不到 130 根，無法判斷趨勢與型態。請選晚一點的日期。' : '日線不到 130 根，資料太短，無法判斷趨勢與型態。請重新用「新增股票」下載 1 年以上。'};
+  const F = taAdj(), T = taTrend(F, taClosed), c = bars[z].c, A = T.atr, ps = taPatterns(A), pat = ps[0]||null, Z = taLevels(T, pat, bars.some(b => b.v>0) ? pullLevels(bars, pref.pv).lv : null), g = taPlan(T, pat, Z), K = [5,20,60].map(taChip), h = asof!=null ? null : holdOf(sym);
   const R = {T, pat, ps, Z, g, K, h, c, P:[], lines:{}}, add = (k, t, m, n, look, now, why, L = []) => { R.P.push({k, t, m, n, look, now, why}); R.lines[k] = L };
   const ln = (p, n, col, o = {}) => ({p, n, c:col, ...o}), W = (l, n) => l ? `${n} ${S0(l.p)}（${l.ok?'在線上':'已跌破'}${l.ok!==l.now?l.now?'，現價已站回，等收完確認':'，現價在線下，等收完確認':''}）` : `${n}：資料太短`;
   const slope = v => Math.abs(v)<.003 ? '走平' : v>0 ? '上揚' : '下彎', TX = {1:'偏多',0:'整理',[-1]:'偏空'};
@@ -1128,7 +1134,7 @@ function taAnalyse(){
   /* 4 籌碼 */
   const cs = K.filter(k => k.s!=null).map(k => k.s), ct = cs.length ? cs.reduce((a,b) => a+b,0) : null, kw = k => k.net==null ? '沒有資料' : `${dvN(k.net)}（占成交量 ${Math.abs(k.r).toFixed(1)}%）`;
   add('chip','籌碼：誰在買賣', biasM(ct==null?null:Math.sign(ct),'偏買','偏賣','中性'), 60, '外資加投信的買賣超，占成交量 3% 以上才算有方向。融資增加而法人賣超，代表股票可能從法人轉到散戶手上。',
-    ct==null ? isIx(sym) ? '指數與期貨沒有個股籌碼，這一步不列入判斷。' : '還沒有法人資料。' : `外資加投信，近 5 天 ${kw(K[0])}；近 20 天 ${kw(K[1])}；近 60 天 ${kw(K[2])}。${K[1].mg==null?'':`融資近 20 天 ${pct(K[1].mg)}。`}`,
+    ct==null ? isIx(sym) ? '指數與期貨沒有個股籌碼，這一步不列入判斷。' : chipFrom() > daily.at(-1).t ? `籌碼資料從 ${dstr(chipFrom())} 才開始，這一天沒有。` : '還沒有法人資料。' : `外資加投信，近 5 天 ${kw(K[0])}；近 20 天 ${kw(K[1])}；近 60 天 ${kw(K[2])}。${K[1].mg==null?'':`融資近 20 天 ${pct(K[1].mg)}。`}`,
     ct==null ? '這一步沒有資料，不列入判斷。' : K[0].s>0&&K[2].s<0 ? '長期在賣，但最近 5 天轉買，籌碼有機會開始好轉。' : K[0].s<0&&K[2].s>0 ? '長期在買，但最近 5 天轉賣，要留意是否開始調節。' : ct>0 ? '法人整體站在買方。' : ct<0 ? '法人整體站在賣方，反彈的力道通常較弱。'+(K[1].mg>3?'融資同時增加，籌碼較不穩。':'') : '法人沒有明顯方向。');
   /* 5 型態 */
   const st = p => p.st>0 ? '已向上突破' : p.st<0 ? '已向下跌破' : p.chan ? '進行中' : '形成中', key = pat && pat.name+(pat.st ? (pat.dir>0?'突破':'跌破') : ''), pt = pat && TAP[key]; if(pat && !pat.chan && pat.st && pat.dir<0) pat.st = -1;
@@ -1166,7 +1172,7 @@ function taHold(R, ln, add){            // 持股：依個股技術規則 v1.1 �
   add('plan','操作計畫：'+R.head, {停損:['▼','停損','n'],減碼:['▼','減碼','n'],注意:['–','觀望','m'],正常:canAdd?['▲','可加碼','y']:['–','續抱','m']}[lv], 120, '最後把趨勢、型態和你的成本、部位放在一起。先看有沒有觸發規則，再決定加碼、減碼或不動。', `${R.pos.map(p => p[0]+' '+p[1]).join('；')}。${R.sum}`, R.act.map(a => `${a[0]}：${a[1]}。${a[3]}`).join('\n'), L);
 }
 function taNew(R, ln, add){             // 沒有持股：適合做多、做空或區間，以及建倉範圍
-  const {T, Z, g, c, pat} = R, q = g.z, k = g.k, H = holdAll(), rr = q.rr, thin = R.thin = rr!=null && rr<1.5, size = Math.min(15, .5/q.risk), chk = [['週線多頭', !!(T.w20&&T.w20.ok)], ['回測轉強', T.pull]], rs = R.rs = bench && T.r60!=null ? T.r60-bench : null, zt = `${S0(q.lo)}～${S0(q.hi)}`;
+  const {T, Z, g, c, pat} = R, q = g.z, k = g.k, H = holdAll(), rr = q.rr, thin = R.thin = rr!=null && rr<1.5, size = Math.min(15, .5/q.risk), chk = [['週線多頭', !!(T.w20&&T.w20.ok)], ['回測轉強', T.pull]], bench = benchNow(), rs = R.rs = bench!=null && T.r60!=null ? T.r60-bench : null, zt = `${S0(q.lo)}～${S0(q.hi)}`;
   R.head = {long:q.here ? thin?'偏多，但現在買不划算':'適合做多，現價在建倉區' : '偏多，等拉回再買', short:'偏空，不適合做多', range:q.here?'區間操作，現在靠近下緣':'區間操作，等靠近下緣', wait:'先觀望，方向還沒一致'}[k]; R.tag = {long:'y',short:'n',range:'m',wait:'m'}[k]; R.sum = `${taDir(R)}。${pat?`型態是${R.pn}。`:''}`;
   const back = Math.max(T.e20, T.w20?T.w20.p:0);
   R.act = [
@@ -1194,7 +1200,7 @@ function taBody(R){                     // 結論卡：先結論，再三個週�
   if(!T5.some(x => x[0]===taTab)) taTab = '重點'; const pick = n => { taTab = n; for(const b of nav.children) b.setAttribute('aria-selected', b.textContent===n); for(const x of pan.children) x.classList.toggle('on', x.dataset.t===n); $('dvb').scrollTop = 0 };
   const nav = el('div', {className:'tb', role:'tablist'}, ...T5.map(x => el('button', {type:'button', role:'tab', textContent:x[0], onclick:() => pick(x[0])}))), pan = el('div', {className:'tps'}, ...T5.map(x => { const e = el('section', {className:'tp'}, el('h4', {className:'tpn', textContent:x[0]}), ...x[1]); e.dataset.t = x[0]; return e }));
   pick(taTab); const go = pan.querySelector('.go'); go.title = '看操作細節'; go.onclick = () => pick('操作');
-  return [nav, pan, el('details', {}, el('summary', {textContent:'判斷依據與限制'}), ...(R.fzn ? [p(R.fzn,'dvh')] : []), ...(M ? [p('基本面分級是簡化規則：ROIC 中位數 15% 以上加分、8% 以下扣分，EPS 成長 10% 以上加分、衰退 5% 以上扣分。綜合評估還沒有回測過。','dvh')] : []), p(R.note,'dvh'), p(`${R.h?`持股${holdAll().src?`來自部位控管（${holdAll().asof} 更新）`:`是 ${holdAll().at||''} 輸入的`}，`:''}不含大盤判斷，加碼或建倉前請先對照每日大盤檢查的建議總持股。`,'dvh')), p(`日線到 ${dstr(daily.at(-1).t)}${dv.msg?'；'+dv.msg:''}。依固定規則計算，買賣由你決定。`,'dvh')];
+  return [nav, pan, el('details', {}, el('summary', {textContent:'判斷依據與限制'}), ...(R.fzn ? [p(R.fzn,'dvh')] : []), ...(M ? [p('基本面分級是簡化規則：ROIC 中位數 15% 以上加分、8% 以下扣分，EPS 成長 10% 以上加分、衰退 5% 以上扣分。綜合評估還沒有回測過。','dvh')] : []), p(R.note,'dvh'), p(`${R.h?`持股${holdAll().src?`來自部位控管（${holdAll().asof} 更新）`:`是 ${holdAll().at||''} 輸入的`}，`:''}${asof!=null ? '歷史模式只用這天以前的日線與籌碼，不含大盤判斷和你的持股。上面的歷史統計是用整段期間算的，當時還不知道。' : '不含大盤判斷，加碼或建倉前請先對照每日大盤檢查的建議總持股。'}`,'dvh')), p(`日線到 ${dstr(daily.at(-1).t)}${dv.msg?'；'+dv.msg:''}。依固定規則計算，買賣由你決定。`,'dvh')];
 }
 let taTab = '重點';
 const taLines = k => (dv.R.lines[k]||[]).filter(l => l && l.p>0);
@@ -1219,11 +1225,27 @@ async function taRun(tour){
   if(dv && dv.kind==='ta' && !!dv.step===tour) return dvClose(); if(dv && dv.kind==='ta' && dv.R.P) return dvStep(tour?1:0); dvClose();
   openPop(null); setTool('cursor'); const s = sym, me = dv = {kind:'ta', step:0, R:{err:'正在讀取法人、融資與除權息資料'}, view:ts.getVisibleLogicalRange()}; $('panel').hidden = true; dvShow(); const gone = () => s!==sym || dv!==me;
   if(chipFetch && s!==DEMO){ if(chipSym!==s){ const c = await chipGet(s); if(gone()) return; if(chipSym!==s && c){ chips = c; chipSym = s } } for(let i = 0; i < 60 && chipBusyNow(); i++) await new Promise(r => setTimeout(r,250)); if(gone()) return; await chipFetch(s, ['inst','margin','div']); if(gone()) return;
-    if(!bench && !holdOf(s) && !isIx(s)) try{ const b = await candles('0050', ymd(new Date(Date.now()-130*864e5))); if(b.length>60) bench = b.at(-1)[4]/b.at(-61)[4]-1 }catch{} }
+    await benchLoad() }
   const cd = code(s); if(cd){ const d = await fzLoad(cd); if(gone()) return; fzCur = {c:cd, d} }
   await frame(); if(gone()) return; dvCalc(); if(!dv.R.P){ dvShow(); return } dv.msg = s!==DEMO && chipMsg ? chipMsg : ''; dv.iv0 = pref.iv; if(pref.iv!=='D' && !intraday){ dv.iv = pref.iv; pref.iv = 'D'; show() } dvStep(tour?1:0);
 }
-function taKeep(){ push(); const t = bars.at(-1).t; items = [...items.filter(d => d.auto!=='ta'), ...taLines('plan').flatMap(l => l.z ? [[l.z[0],'建倉區下緣'],[l.z[1],'建倉區上緣']].map(([p,n]) => ({p,n,c:l.c})) : [l]).map(l => ({...fresh('hline',[{t,p:tick(l.p)}]), color:l.c, w:l.b?2:1, style:l.b?'solid':'dash', text:l.n, auto:'ta'}))]; changed(); hint('已存成水平線，選取後可以設到價提醒') }
+function taKeep(){ push(); const t = bars.at(-1).t; items = [...items.filter(d => d.auto!=='ta'), ...taLines('plan').flatMap(l => l.z ? [[l.z[0],'建倉區下緣'],[l.z[1],'建倉區上緣']].map(([p,n]) => ({p,n,c:l.c})) : [l]).map(l => ({...fresh('hline',[{t,p:tick(l.p)}]), color:l.c, w:l.b?2:1, style:l.b?'solid':'dash', text:l.n, auto:'ta'}))]; changed(); hint(asof!=null ? '線已留在圖上，按「後一天」可以對照後來的走勢' : '已存成水平線，選取後可以設到價提醒') }
+/* ---------- 歷史模式：把某一天當成最新一天 ---------- */
+function histUi(){ const T = allBars(); $('hist').hidden = !histOn; document.body.classList.toggle('hist', histOn); $('dvhist').setAttribute('aria-pressed', histOn); if(!histOn || !T.length) return;
+  const i = $('hdate'), at = daily.at(-1).t; i.min = dstr(T[Math.min(129,T.length-1)].t); i.max = dstr(T.at(-1).t); i.value = dstr(at); $('hprev').disabled = at<=T[Math.min(129,T.length-1)].t; $('hnext').disabled = asof==null; $('hmsg').textContent = asof!=null ? '歷史模式：這天以後的 K 棒已隱藏' : '選一天，當成最新一天來解讀'; $('hend').textContent = asof!=null ? '回到最新' : '關閉' }
+async function histGo(t){                // t 為 null 時回到最新；非交易日取前一個交易日
+  const T = allBars().map(b => b.t), was = asof, s = sym; if(t!=null){ if(T.length<131) return hint('這檔的日線太短，不能用歷史模式'); t = T.findLast(x => x<=t) ?? T[0]; if(t<T[129]){ t = T[129]; hint(`前面要留 130 根日線才能判斷，最早可選 ${dstr(t)}`) } if(t>=T.at(-1)) t = null }
+  if(t===was) return histUi(); if(!$('ask').hidden) askShow(false); setTool('cursor'); vdrag = null;
+  if(t==null) delete pref.vr[vk()]; asof = t; daily = cut(allBars());
+  if((was==null)!==(t==null)){ const o = t==null ? store.get('draw:'+s, null) : null; items = o ? o.items : []; meta = o ? {updated:o.updated, base:o.base, dirty:o.dirty} : {}; undoS = []; redoS = []; sel = null; sync() }   // 練習的線和原本的畫線分開
+  const ab = dv && dv.kind!=='ta' ? !!dv.step : null; if(ab!=null) dvClose(); if(dv && !intraday && pref.iv!=='D'){ dv.iv = pref.iv; pref.iv = 'D' }
+  if(dv) dv.R = {err:'正在用這一天重新解讀'};   // 舊結果的座標對不上新的日線，先清掉
+  show(); histUi(); if(ab!=null) return dvRun(ab); if(!dv) return;
+  dv.view = ts.getVisibleLogicalRange(); const me = dv; await benchLoad(); if(s!==sym || asof!==t || !dv || dv.kind!=='ta') return; const n = Math.min(me.step, 6); dvCalc(); if(!dv.R.P){ dv.step = 0; dvShow() } else dvStep(n);
+}
+{ let w; const step = d => { const T = allBars().map(b => b.t), i = T.findLastIndex(t => t<=daily.at(-1).t); if(T[i+d]!=null) histGo(T[i+d]) };
+  $('hprev').onclick = () => step(-1); $('hnext').onclick = () => step(1); $('hdate').onchange = e => { clearTimeout(w); const v = e.target.value; if(v>='1990') w = setTimeout(() => histGo(utc(v)), 500) };   // 等年份打完再算
+  const end = () => { clearTimeout(w); histOn = false; if(asof!=null) histGo(null); else histUi() }; $('hend').onclick = end; $('dvhist').onclick = () => { if(histOn) return end(); histOn = true; histUi(); $('hdate').focus() } }
 $('tarun').onclick = () => taRun(false); $('tatour').onclick = () => taRun(true);
 
 /* ---------- 解讀與討論視窗：放大、收合、拖曳邊角調整大小 ---------- */
@@ -1247,12 +1269,13 @@ for(const k of ['dv','ask']){
 
 /* ---------- 針對這檔股票的討論（私人版才有，直接問 Claude） ---------- */
 const askLog = {}; let askRun = null, askFor = '';      // askLog[股票] = [{q, a, at, web, src, err}]
-const askQ = R => R.h ? ['現在該怎麼做？', '什麼情況要改變看法？', '最大的風險是什麼？'] : ['現在適合進場嗎？', '停損和部位怎麼設？', '最大的風險是什麼？'];
+const askKey = () => asof!=null ? `${sym}@${dstr(daily.at(-1).t)}` : sym;   // 歷史模式每個日期各自一段對話
+const askQ = R => asof!=null ? ['如果是你，當下會怎麼做？', '哪些訊號最關鍵？', '什麼情況代表看錯了？'] : R.h ? ['現在該怎麼做？', '什麼情況要改變看法？', '最大的風險是什麼？'] : ['現在適合進場嗎？', '停損和部位怎麼設？', '最大的風險是什麼？'];
 async function askShow(on){
   const A = $('ask'); if(on===!A.hidden) return; $('dvask').setAttribute('aria-pressed', on); A.hidden = !on;
   if(!on){ delete A.dataset.moved; if(askRun) askRun.abort(); if(dv && dv.R.P && ts.width()>1250) dvStep(dv.step); return }
-  const s = askFor = sym; if($('dv').classList.contains('max')) winMode('dv',''); winMode('ask',''); winPut('ask');
-  if(ts.width()>1250) dvStep(dv.step); $('askt').textContent = `${s}・討論`; $('askin').value = ''; askPaint();
+  const s = askFor = askKey(); if($('dv').classList.contains('max')) winMode('dv',''); winMode('ask',''); winPut('ask');
+  if(ts.width()>1250) dvStep(dv.step); $('askt').textContent = `${s.replace('@','・')}・討論`; $('askweb').checked = false; $('askweb').parentElement.hidden = asof!=null; $('askin').value = ''; askPaint();
   if(!askLog[s]){ $('asklog').replaceChildren(el('p', {className:'dvh', textContent:'正在讀取之前的討論'})); const l = await priv.chats(s); askLog[s] = askLog[s] || l; if(askFor===s && !A.hidden) askPaint() }
   if(innerWidth>700) $('askin').focus();
 }
@@ -1267,16 +1290,16 @@ function askBubble(m){
 }
 function askData(web){                   // 給 Claude 的資料；查網路時不帶持股、報告與個人規則，避免變成搜尋字詞
   const R = dv.R, z = bars.length-1, B = daily, T = R.T, day = `${dstr(B.at(-1).t)}，收盤或最新價 ${S0(R.c)}`;
-  if(web) return `股票：${askFor}\n資料日：${day}\n技術面：${taDir(R)}；型態 ${R.pn}`;
+  if(web) return `股票：${sym}\n資料日：${day}\n技術面：${taDir(R)}；型態 ${R.pn}`;
   const row = B.slice(-40).map((b,i,a) => { const k = z-(a.length-1-i), n = x => x==null ? '-' : Math.round(x), m = dvLast('mb', k); return [dstr(b.t), b.o, b.h, b.l, b.c, Math.round(b.v/1000), n(dvSum('fi',k,k)), n(dvSum('it',k,k)), m ? n(m.v) : '-'].join(',') }).join('\n');
-  return [`股票：${askFor}`, `資料日：${day}`, `綜合結論：${R.mix ? `${R.mix.h}。${R.mix.s}（${R.mix.p.map(q => q[0]+' '+q[1][1]).join('、')}）` : '沒有研究報告，只有技術面'}`, `技術面結論：${R.head}。${R.sum}`,
-    R.pos ? `我的持股：${R.pos.map(q => q[0]+' '+q[1]).join('；')}${R.h.sl?`；自訂停損 ${R.h.sl}`:''}` : '我沒有持有這檔', ...R.P.map((q,i) => `${i+1}. ${q.t}（${q.m[1]}）：${q.now} ${q.why}`), `操作建議：${R.act.map(a => `${a[0]}：${a[1]}。${a[3]}`).join(' ')}`,
+  return [`股票：${sym}`, `資料日：${day}`, `綜合結論：${R.mix ? `${R.mix.h}。${R.mix.s}（${R.mix.p.map(q => q[0]+' '+q[1][1]).join('、')}）` : asof!=null ? '歷史模式，只用當時的技術面與籌碼' : '沒有研究報告，只有技術面'}`, `技術面結論：${R.head}。${R.sum}`,
+    R.pos ? `我的持股：${R.pos.map(q => q[0]+' '+q[1]).join('；')}${R.h.sl?`；自訂停損 ${R.h.sl}`:''}` : asof!=null ? '歷史練習，不考慮目前持股' : '我沒有持有這檔', ...R.P.map((q,i) => `${i+1}. ${q.t}（${q.m[1]}）：${q.now} ${q.why}`), `操作建議：${R.act.map(a => `${a[0]}：${a[1]}。${a[3]}`).join(' ')}`,
     R.zone ? `${R.zone.t}：${R.zone.r.map(x => x.join(' ')).join('；')}` : '', R.chk||'', `圖上價位：${taLines('plan').map(l => `${l.n} ${l.z?l.z.map(S0).join('～'):S0(l.p)}`).join('、')}`, R.note, `近 40 個交易日（日期,開,高,低,收,成交量張,外資買賣超張,投信買賣超張,融資餘額張）：\n${row}`].filter(Boolean).join('\n');
 }
 async function askSend(text){
   text = (text||'').trim(); if(!text || askRun || !dv || !dv.R.P || !askLog[askFor]) return; const s = askFor, web = $('askweb').checked, L = askLog[s], m = {q:text, a:'', web}, C = askRun = new AbortController(), data = askData(web);
   const past = L.filter(x => x.a && !x.err && (!web || x.web)).slice(-8); L.push(m); $('askin').value = ''; $('askgo').textContent = '停止'; askPaint(); const box = $('asklog'), live = () => askFor===s && !$('ask').hidden;
-  try{ const r = await priv.chat({code:code(s), data, past, q:text, web, signal:C.signal, onText(t){ m.a = t; if(!live()) return; const end = box.scrollHeight-box.scrollTop-box.clientHeight < 40; box.lastChild.replaceWith(askBubble(m)); if(end) box.scrollTop = box.scrollHeight }}); m.a = r.text; m.src = r.src; m.more = r.more; if(r.cut) m.a += '\n\n（回答太長被截斷，可以請 Claude 接著說。）' }
+  try{ const r = await priv.chat({code:code(s), hist:asof!=null ? dstr(daily.at(-1).t) : '', data, past, q:text, web, signal:C.signal, onText(t){ m.a = t; if(!live()) return; const end = box.scrollHeight-box.scrollTop-box.clientHeight < 40; box.lastChild.replaceWith(askBubble(m)); if(end) box.scrollTop = box.scrollHeight }}); m.a = r.text; m.src = r.src; m.more = r.more; if(r.cut) m.a += '\n\n（回答太長被截斷，可以請 Claude 接著說。）' }
   catch(e){ m.a = e.text||m.a; m.err = C.signal.aborted ? '已停止。' : e.message }
   m.at = twNow().toISOString().slice(0,16).replace('T',' '); askRun = null; $('askgo').textContent = '送出'; if(live()) askPaint(); if(m.a) priv.saveChats(s, L.filter(x => x.a).slice(-30));
 }
@@ -1367,7 +1390,7 @@ function fzMix(R, J){                    // 風險先看技術面，估值只決
 }
 let fzCur = null;                        // {c, d}：目前這檔的報告
 function fzSteps(R, add, ln){
-  if(isIx(sym)) return;
+  if(isIx(sym)) return; if(asof!=null) return void(R.fzn = '歷史模式不使用研究報告，因為報告是後來才寫的。');
   const d = fzCur && fzCur.c===code(sym) ? fzCur.d : null; if(!d) return void(R.fzn = '還沒連結研究報告。在右側「我的持股」按「連結部位控管與研究報告」，就會加入基本面和估值。'); if(d.none) return void(R.fzn = '研究看板還沒有這檔的報告，所以只用技術面和籌碼面判斷。'); if(d.err) return void(R.fzn = `研究報告讀取失敗，這次只用技術面判斷：${d.err}。`);
   const J = R.fz = fzJudge(d, R.c); R.fd = d; const V = d.zone.v;
   add('fund','基本面：公司賺錢能力', FZF[J.f]||FZQ, 250, '看兩件事：ROIC（投入的本錢能賺多少）和未來兩年的 EPS 是成長還是衰退。報告列為價值陷阱候選的，一律算偏弱。', `${d.one?d.one:''}${J.why.length?`\n${J.why.join('；')}。`:''}\n類型：${d.type||'未註明'}。`, `${d.stop?`報告寫的停損條件，要自己核對有沒有發生：${d.stop}${/。$/.test(d.stop)?'':'。'}`:''}${d.next?`\n下次檢查：${d.next}。`:''}`.trim()||'報告沒有寫停損條件。');
@@ -1406,8 +1429,8 @@ $('dvrun').onclick = () => dvRun(false); $('dvtour').onclick = () => dvRun(true)
 /* ---------- 自動行情與到價提醒 ---------- */
 const twNow = () => new Date(Date.now()+8*3600e3), ymd = d => d.toISOString().slice(0,10), utc = s => Date.parse(s+'T00:00:00Z')/1000;
 const live = s => { $('live').textContent = s };
-function withDaily(s, f){            // 提醒一律以日線計算
-  const k = [bars, pref.iv, intraday, step, foreign]; bars = s===sym ? daily : store.get('bars:'+s, []).map(([t,o,h,l,c,v]) => ({t,o,h,l,c,v})); foreign = s===sym ? null : bars; pref.iv = 'D'; intraday = false; step = DAY;
+function withDaily(s, f, own = s===sym){            // 提醒一律以日線計算
+  const k = [bars, pref.iv, intraday, step, foreign]; bars = own ? daily : store.get('bars:'+s, []).map(([t,o,h,l,c,v]) => ({t,o,h,l,c,v})); foreign = own ? null : bars; pref.iv = 'D'; intraday = false; step = DAY;
   try{ return f() } finally { [bars, pref.iv, intraday, step, foreign] = k }
 }
 async function candles(c, from){
@@ -1434,7 +1457,7 @@ function merge(s, rows){
   if(!rows.length) return; const m = new Map(store.get('bars:'+s, []).map(b => [b[0], b])); for(const b of rows) m.set(b[0], b);
   const all = [...m.values()].sort((a,b) => a[0]-b[0]); if(!store.set('bars:'+s, all)) live('瀏覽器空間不足，股價沒有存下來，請移除不用的商品。');
   if(s!==sym) return;
-  daily = all.map(([t,o,h,l,c,v]) => ({t,o,h,l,c,v})); const r = ts.getVisibleLogicalRange(), n = bars.length; agg();
+  daily = cut(all).map(([t,o,h,l,c,v]) => ({t,o,h,l,c,v})); const r = ts.getVisibleLogicalRange(), n = bars.length; agg();
   if(!n) return show();
   candle.setData(bars.map(b => ({time:b.t, open:b.o, high:b.h, low:b.l, close:b.c}))); drawVol();
   if(r){ const k = r.to > n-1 ? bars.length-n : 0; ts.setVisibleLogicalRange({from:r.from+k, to:r.to+k}) }
@@ -1451,9 +1474,9 @@ async function quote(s){
 }
 function check(s, price){
   if(s===sym && (drag || draft)) return;
-  const mine = s===sym, o = mine ? null : store.get('draw:'+s); const list = mine ? items : o ? o.items : []; let touched = false;
+  const mine = s===sym && asof==null, o = mine ? null : store.get('draw:'+s); const list = mine ? items : o ? o.items : []; let touched = false;
   for(const d of list) if(d.alert){
-    const v = withDaily(s, () => nowVal(d)); if(v==null) continue; const side = Math.sign(price-v);
+    const v = withDaily(s, () => nowVal(d), mine); if(v==null) continue; const side = Math.sign(price-v);
     if(d.side==null){ if(side){ d.side = side; touched = true } continue }
     if(side!==d.side){ d.alert = false; d.side = null; touched = true; fire(s, d, price, v) }
   }
@@ -1492,7 +1515,7 @@ chipFetch = async (s, need) => {        // FinMind 盤後籌碼，只補抓缺�
 };
 const isOpen = () => { const n = twNow(), m = n.getUTCHours()*60+n.getUTCMinutes(); return n.getUTCDay()%6 && m>=535 && m<=820 };
 let ticking = false, calls = [], hasKey = false;
-const count = w => w.reduce((a,s) => a+((s===sym?items:store.get('draw:'+s)?.items)||[]).filter(d => d.alert).length, 0);
+const count = w => w.reduce((a,s) => a+((s===sym&&asof==null?items:store.get('draw:'+s)?.items)||[]).filter(d => d.alert).length, 0);
 async function pollQuotes(){
   if(!ready || ticking) return; ticking = true;
   try{
@@ -1571,9 +1594,9 @@ $('pvadd').onclick = () => { const v = pvNow(); if(!v || !v.lv) return; push(); 
 pvUi();
 const vpUi = () => { const o = pref.vp; $('vp').setAttribute('aria-pressed', o.on); $('vp-full').setAttribute('aria-pressed', o.src==='visible'); for(const k of ['rows','va','mode','side']) $('vp-'+k).value = o[k]; $('vp-w').value = o.src==='visible' ? o.w : o.rw; $('vp-ext').checked = o.ext; $('vp-ext').disabled = o.src==='visible' };
 const pick = () => { openPop(null); setTool('vrange') };
-$('vp').onclick = () => { const o = pref.vp; if(tool==='vrange') return setTool('cursor'); if(!o.on && o.src==='range' && !pref.vr[sym]) return pick(); o.on = !o.on; savePref(); vpUi(); poke() };
+$('vp').onclick = () => { const o = pref.vp; if(tool==='vrange') return setTool('cursor'); if(!o.on && o.src==='range' && !pref.vr[vk()]) return pick(); o.on = !o.on; savePref(); vpUi(); poke() };
 $('vp-pick').onclick = pick;
-$('vp-full').onclick = () => { const o = pref.vp; if(o.src==='visible'){ if(!pref.vr[sym]) return pick(); o.src = 'range' } else o.src = 'visible'; o.on = true; savePref(); vpUi(); poke() };
+$('vp-full').onclick = () => { const o = pref.vp; if(o.src==='visible'){ if(!pref.vr[vk()]) return pick(); o.src = 'range' } else o.src = 'visible'; o.on = true; savePref(); vpUi(); poke() };
 for(const k of ['rows','va','mode','side','w']) $('vp-'+k).onchange = e => { const v = e.target.value; pref.vp[k==='w'&&pref.vp.src==='range' ? 'rw' : k] = k==='mode'||k==='side' ? v : +v; savePref(); ui(); poke() };
 $('vp-ext').onchange = e => { pref.vp.ext = e.target.checked; savePref(); poke() }; vpUi();
 function openPop(k){ if(k==='sub' && dv && dv.step) dvStep(0);   // 參數面板貼在指標按鈕下方，一次開一個
