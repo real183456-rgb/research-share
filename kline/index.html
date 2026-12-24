@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>K線畫圖台</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1118);--panel:light-dark(#f4f4f6,#191c26);--ink:light-dark(#14110f,#eceaf0);--mute:light-dark(#5d5b63,#a3a2ae);--rule:light-dark(#dcdce2,#2e3240);--acc:light-dark(#1d2bd8,#8d98ff);--onacc:light-dark(#fff,#0f1118);--up:light-dark(#d6222c,#f2555c);--down:light-dark(#0c8a5b,#2fbd86);--grid:light-dark(#eeeef2,#1c202b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;display:grid;grid-template:auto auto minmax(0,1fr)/48px minmax(0,1fr) auto;overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit;background:none;border:1px solid var(--rule);border-radius:6px;min-height:36px;padding:0 10px}
+button{cursor:pointer;white-space:nowrap}button:hover{background:var(--panel)}
+button[aria-pressed=true]{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{grid-column:1/-1;display:flex;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--rule);overflow-x:auto}
+header>*{flex:none}header select{max-width:190px;font-weight:700;background:var(--bg)}
+.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
+.gap{flex:1 0 0}
+.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}.pri:hover{background:var(--acc);color:var(--onacc)}
+</style>
+<header>
+  <select id="sym" aria-label="商品"></select>
+  <button id="addb" class="pri">新增股票</button><button id="open">匯入 CSV</button>
+  <div class="seg" id="iv" role="group" aria-label="週期"><button data-v="D">日</button><button data-v="W">週</button><button data-v="M">月</button></div>
+  <button id="log" aria-pressed="false" title="價格軸改用對數刻度">對數</button>
+  <button id="latest" title="回到最新 K 棒">最新</button>
+  <span class="gap"></span>
+  <button id="undo" title="Ctrl+Z">復原</button><button id="redo" title="Ctrl+Shift+Z">重做</button>
+  <button id="magnet" aria-pressed="true" title="端點吸附到 K 棒的開高低收，按一下切換強、弱、關；畫線時按住 Ctrl 可暫時反轉">磁吸：強</button>
+  <button id="keep" aria-pressed="false" title="畫完後保留目前工具">連續畫</button>
+  <button id="side" aria-pressed="false">畫線管理</button>
+</header>
+<style>#inds{grid-column:1/-1;display:flex;gap:8px;padding:5px 10px;border-bottom:1px solid var(--rule);overflow-x:auto;scrollbar-width:none}#inds>*{flex:none}#inds button{min-height:32px}</style>
+<div id="inds" role="toolbar" aria-label="技術指標">
+  <span class="ind"><button id="ma" aria-pressed="false" title="顯示或隱藏均線">均線</button><button data-pop="ma" aria-expanded="false" aria-label="均線 參數" title="均線 參數"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button></span>
+  <span class="ind"><button id="bb" aria-pressed="false" title="顯示或隱藏布林通道">布林通道</button><button data-pop="bb" aria-expanded="false" aria-label="布林通道 參數" title="布林通道 參數"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button></span>
+  <span class="ind"><button id="pv" aria-pressed="true" title="從最近的轉折低點各拉一段成交量分布，取平均與極值">VPVR 2.0</button><button data-pop="pv" aria-expanded="false" aria-label="VPVR 2.0 參數" title="VPVR 2.0 參數"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button></span>
+  <span class="ind"><button id="vp" aria-pressed="true" title="拖曳選取區間，只計算那一段的成交量分布">VRVP</button><button data-pop="vp" aria-expanded="false" aria-label="VRVP 參數" title="VRVP 參數"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button></span>
+  <span class="ind"><button id="sub" aria-pressed="false" title="顯示或隱藏下方附圖">附圖</button><button data-pop="sub" aria-expanded="false" aria-label="附圖 參數" title="附圖 參數"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button></span>
+</div>
+<style>
+nav{border-right:1px solid var(--rule);overflow-y:auto;scrollbar-width:none;padding:4px 2px}
+nav button{display:grid;place-items:center;width:43px;height:42px;padding:0;border-color:transparent}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+nav hr{border:0;border-top:1px solid var(--rule);margin:4px 6px}
+</style>
+<nav id="tools" aria-label="畫圖工具"></nav>
+<style>
+main{position:relative;overflow:hidden}
+#chart{position:absolute;inset:0;touch-action:none}
+#chart.draw *{cursor:crosshair!important}#chart.hit *{cursor:move!important}#chart.ew *{cursor:ew-resize!important}
+#leg{position:absolute;left:12px;top:8px;right:80px;pointer-events:none;z-index:3;font-variant-numeric:tabular-nums;font-size:14px;display:flex;flex-wrap:wrap;gap:0 12px}
+#leg b{font-size:17px}#leg small{font-size:13px;color:var(--mute);flex-basis:100%}
+#bar{position:absolute;z-index:5;top:64px;left:50%;transform:translateX(-50%);background:var(--bg);border:1px solid var(--rule);border-radius:8px;box-shadow:0 4px 18px #0003;padding:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:calc(100% - 20px);width:max-content}
+#bar .sw{width:26px;min-height:26px;padding:0;border-radius:50%;border:2px solid var(--bg);box-shadow:0 0 0 1px var(--rule)}#bar .sw[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}
+#bar input{width:130px;background:var(--bg);font-size:16px}#bar label{display:flex;gap:6px;align-items:center}
+#leg .mv{flex-basis:100%;display:flex;flex-wrap:wrap;gap:0 12px;font-size:13px}
+.sl{position:absolute;left:10px;right:70px;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;font-size:13px;line-height:22px;pointer-events:none;font-variant-numeric:tabular-nums}.sl b,.sl span,.sl em{background:color-mix(in srgb,var(--bg) 78%,transparent);padding:0 3px;border-radius:3px}.sl em{font-style:normal;color:var(--mute)}
+.sl button{pointer-events:auto;min-height:22px;width:26px;padding:0;border-color:transparent;color:var(--mute);display:inline-grid;place-items:center;margin:0 -8px 0 0}.sl svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#foot{position:absolute;z-index:4;left:50%;bottom:66px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;width:max-content;max-width:92%;pointer-events:none}
+#hint{background:var(--ink);color:var(--bg);border-radius:6px;padding:5px 12px;font-size:14px}
+#alerts{display:flex;flex-direction:column;align-items:center;gap:4px}#alerts div{display:flex;align-items:center;background:var(--bg);border:1px solid var(--rule);border-radius:8px;box-shadow:0 2px 10px #0003;pointer-events:auto;font-size:14px;font-variant-numeric:tabular-nums}
+#chart.draw~#foot #alerts div{pointer-events:none;opacity:.55}#alerts div.on{border-color:var(--acc)}#alerts button{border-color:transparent;min-height:32px;background:none;white-space:normal;text-align:left}#alerts button+button{color:var(--mute);border-left:1px solid var(--rule);border-radius:0}#alerts i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+#bar .ic{width:36px;padding:0;display:grid;place-items:center}#bar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#bar .grip{cursor:move;touch-action:none;width:26px;border-color:transparent;color:var(--mute)}#bar.busy{opacity:.12;pointer-events:none}
+#bar select{background:var(--bg)}#bar b{font-weight:600;padding:0 4px}
+</style>
+<main>
+  <div id="chart"></div>
+  <div id="leg"></div>
+  <div id="subs"></div>
+  <div id="bar" hidden role="toolbar" aria-label="線條設定"></div>
+  <div id="foot"><div id="hint" role="status" hidden></div><div id="alerts"></div></div>
+</main>
+<style>
+aside{width:290px;border-left:1px solid var(--rule);overflow-y:auto;padding:14px;background:var(--bg)}
+aside h2{font-size:16px;margin:0 0 8px}aside section+section{border-top:1px solid var(--rule);margin-top:16px;padding-top:14px}
+aside p{margin:0 0 10px;color:var(--mute);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.vpset input{display:block;width:100%;color:var(--ink);background:var(--bg);font-size:16px}.vpset input[type=color]{padding:3px}.cols{grid-template-columns:repeat(4,1fr)!important}.ck{display:flex;gap:8px;align-items:center;min-height:36px;font-size:14px}.ck input{min-height:0;width:18px;height:18px;accent-color:var(--acc)}summary{cursor:pointer;padding:10px 0 6px;font-weight:600}
+.vpset{display:grid;grid-template-columns:1fr 1fr;gap:8px}.vpset label{font-size:14px;color:var(--mute)}.vpset select{display:block;width:100%;color:var(--ink);background:var(--bg)}
+#list{list-style:none;margin:0;padding:0}
+#list li{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--rule)}
+#list li>button{border-color:transparent;font-size:13px;padding:0 6px;color:var(--mute)}
+#list li>button:first-child{flex:1;text-align:left;padding:6px 0;color:var(--ink);font-size:14px;line-height:1.35;white-space:normal}
+#list li.on{background:var(--panel)}#list i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}#list small{display:block;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+@media(max-width:860px){aside{position:fixed;right:0;top:94px;bottom:0;z-index:9;box-shadow:-8px 0 24px #0003}}
+dialog{border:0;border-radius:10px;background:var(--bg);color:var(--ink);width:min(520px,calc(100vw - 32px));padding:20px;box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0008}dialog h2{margin:0 0 6px;font-size:21px}dialog p{color:var(--mute);margin:0 0 14px;font-size:14px}
+dialog label{display:block;margin-bottom:12px;font-weight:600}dialog input,dialog textarea{display:block;width:100%;margin-top:4px;font-size:16px;font-weight:400}
+dialog input[type=file]{padding:8px}dialog textarea{height:90px;padding:8px}
+#alog{list-style:none;padding:0;margin:10px 0 0;font-size:14px}#alog li{border-top:1px solid var(--rule);padding:6px 0}
+dialog select{display:block;width:100%;margin-top:4px;background:var(--bg)}
+.err,#err{color:var(--up);min-height:1.5em}
+</style>
+<aside id="panel" hidden>
+  <section><h2>行情與到價提醒</h2><p id="live">連線中</p><p>選取一條線，按「到價提醒」就會盯價，觸發一次後自動關閉。盯價時請保持此頁開啟。</p>
+    <div class="row"><button id="refresh">立即更新</button><button id="keyb">行情金鑰</button><button id="noti">開啟桌面通知</button></div><ul id="alog"></ul></section>
+  <section><h2>自動畫線</h2><p>依目前畫面看得到的 K 棒計算；再按一次會換掉同類的舊線。</p>
+    <div class="row"><button data-auto="sr">支撐壓力</button><button data-auto="tl">趨勢線</button><button data-auto="fib">波段斐波那契</button><button data-auto="clear">清除自動線</button></div></section>
+  <section><h2>畫線清單</h2><p id="empty">還沒有畫線。</p><ul id="list"></ul>
+    <div class="row" style="margin-top:10px"><button id="hideall" aria-pressed="false">全部隱藏</button><button id="delall">全部刪除</button></div></section>
+  <section><h2>匯出與備份</h2><p id="save">儲存中</p>
+    <div class="row"><button id="xjson">匯出 JSON</button><button id="xcsv">匯出 CSV</button><button id="ijson">還原 JSON</button></div>
+    <input type="file" id="jfile" accept=".json" hidden></section>
+</aside>
+<style>
+.ind{display:flex}.ind>button:first-child{border-radius:6px 0 0 6px}.ind>button:last-child{border-radius:0 6px 6px 0;margin-left:-1px;padding:0 7px;display:grid;place-items:center}
+.ind svg,.pop svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ind>button[aria-expanded=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pop{position:fixed;z-index:12;width:min(330px,calc(100vw - 16px));overflow-y:auto;background:var(--bg);border:1px solid var(--rule);border-radius:10px;box-shadow:0 10px 34px #0004;padding:12px 14px 14px}
+.pop h2{font-size:16px;margin:0;flex:1}.pop header{all:unset;display:flex;cursor:move;touch-action:none;user-select:none;align-items:center;gap:8px;margin-bottom:6px}.pop header button{border-color:transparent;padding:0 8px}
+.pop p{margin:0 0 10px;color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}.pop .row{margin-top:12px}.pop .cks{margin-top:8px}
+</style>
+<div class="pop" id="pop-pv" role="dialog" aria-label="VPVR 2.0 參數" hidden><header><h2>VPVR Fixed Range 2.0</h2><button data-x aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <p id="pvinfo"></p><div class="vpset"><label>轉折長度<input id="pv-len" type="number" inputmode="numeric" value="15" min="2" max="100"></label><label>區段數<input id="pv-n" type="number" inputmode="numeric" value="5" min="1" max="20"></label><label>每段列數<input id="pv-rows" type="number" inputmode="numeric" value="30" min="5" max="200"></label><label>價值區 %<input id="pv-va" type="number" inputmode="numeric" value="70" min="10" max="95"></label><label>線條延伸根數<input id="pv-bars" type="number" inputmode="numeric" value="100" min="5" max="500"></label><label>每段最多根數<input id="pv-max" type="number" inputmode="numeric" value="500" min="20" max="5000"></label></div>
+  <div class="cks"><label class="ck"><input id="pv-avg" type="checkbox">顯示平均線</label><label class="ck"><input id="pv-ext" type="checkbox">顯示最高 VAH／最低 VAL</label><label class="ck"><input id="pv-each" type="checkbox">顯示每一段的 POC</label><label class="ck"><input id="pv-mark" type="checkbox">顯示轉折標記</label></div>
+  <div class="vpset cols"><label>VAH<input id="pv-cVAH" type="color"></label><label>POC<input id="pv-cPOC" type="color"></label><label>VAL<input id="pv-cVAL" type="color"></label><label>各段<input id="pv-cEach" type="color"></label></div>
+  <div class="row"><button id="pvadd">轉成水平線</button><button id="pvreset">還原預設值</button></div></div>
+<div class="pop" id="pop-vp" role="dialog" aria-label="VRVP 參數" hidden><header><h2>VRVP 成交量分布</h2><button data-x aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <p id="vpinfo"></p><div class="row" style="margin:0 0 12px"><button id="vp-pick" class="pri">在圖上拖曳選區間</button><button id="vp-full" aria-pressed="false">整個畫面</button></div>
+  <div class="vpset"><label>價格列數<select id="vp-rows"><option value="24">24</option><option value="50">50</option><option value="100">100</option><option value="200">200</option></select></label><label>價值區<select id="vp-va"><option value="60">60%</option><option value="68">68%</option><option value="70">70%</option><option value="80">80%</option></select></label>
+  <label>顯示<select id="vp-mode"><option value="ud">漲跌量</option><option value="total">總量</option><option value="delta">漲跌量差</option></select></label><label>靠哪一側<select id="vp-side"><option value="left">左側</option><option value="right">右側</option></select></label>
+  <label>分布圖寬度<select id="vp-w"><option value="15">15%</option><option value="30">30%</option><option value="45">45%</option><option value="60">60%</option><option value="80">80%</option><option value="100">100%</option></select></label></div>
+  <div class="cks"><label class="ck"><input id="vp-ext" type="checkbox">POC、VAH、VAL 向右延伸</label></div>
+  <p style="margin:10px 0 0">列數、價值區與顯示方式也會套用到左側的 FRVP。</p></div>
+<style>.pop input,.pop select,.pop textarea{background:var(--bg);font-size:16px}.mr{display:grid;grid-template-columns:18px 76px 1fr 40px 62px auto;gap:6px;align-items:center;margin-bottom:6px}.mr select{padding:0 4px}.pop input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:var(--acc)}.pop input[type=color]{padding:3px;width:100%}.mr button{padding:0 8px}
+#pop-ma,#pop-sub{width:min(390px,calc(100vw - 16px))}#pop-sub h3{font-size:14px;margin:12px 0 4px;color:var(--mute)}.sr{border-bottom:1px solid var(--rule);padding:2px 0}.sr.on{padding-bottom:8px}.ss{display:flex;flex-wrap:wrap;gap:6px 10px;padding-left:26px}.ss label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}.ss input{width:68px}
+.pop summary{border-top:1px solid var(--rule);margin-top:10px}.pop textarea{width:100%;height:70px;padding:8px}.imp{display:grid;gap:8px}.imp input[type=file]{padding:6px;width:100%}#cerr{min-height:1.4em;font-size:14px}</style>
+<div class="pop" id="pop-ma" role="dialog" aria-label="均線參數" hidden><header><h2>均線</h2><button data-x aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div id="malist"></div><button id="maadd" class="pri">新增均線</button></div>
+<div class="pop" id="pop-bb" role="dialog" aria-label="布林通道參數" hidden><header><h2>布林通道</h2><button data-x aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="vpset" id="bbset"></div></div>
+<div class="pop" id="pop-sub" role="dialog" aria-label="附圖參數" hidden><header><h2>附圖</h2><button data-x aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><p>勾選後會加在 K 線圖下方，拖曳分隔線可調整高度。</p><div id="sublist"></div>
+  <details><summary>匯入籌碼資料</summary><div class="imp"><p style="margin:0">從看盤軟體匯出或從 Excel 複製，需有日期和數值兩欄，單位為張。會存到目前選擇的股票。</p><select id="ck" aria-label="匯入到哪個指標"></select><input type="file" id="cfile" accept=".csv,.txt" aria-label="籌碼 CSV 檔"><textarea id="cpaste" placeholder="日期,買賣超&#10;2026/12/24,1250" aria-label="或貼上資料"></textarea><button id="cgo">匯入</button><div id="cerr" role="status"></div></div></details></div>
+<dialog id="dlg" aria-labelledby="dt"><form id="imp">
+  <h2 id="dt">匯入股價</h2>
+  <p>可一次選多個檔案，例如證交所「個股日成交資訊」逐月下載的 CSV。需有日期、開盤、最高、最低、收盤，成交量可省略。同名商品會合併資料。</p>
+  <label>CSV 檔案<input type="file" id="files" accept=".csv,.txt" multiple></label>
+  <label>或直接貼上資料<textarea id="paste" placeholder="日期,開盤,最高,最低,收盤,成交量"></textarea></label>
+  <label>商品名稱<input id="name" placeholder="留空會從檔案判斷，例如 2330 台積電" autocomplete="off"></label>
+  <div id="err" role="alert"></div>
+  <div class="row"><button class="pri">匯入</button><button type="button" id="cancel">取消</button><button type="button" id="delsym" style="margin-left:auto">移除目前商品</button></div>
+</form></dialog>
+<dialog id="dadd" aria-labelledby="at"><form id="fadd"><h2 id="at">新增股票</h2><p>上市、上櫃股票與 ETF 都可以，會自動下載日線並持續更新，不需要金鑰。</p>
+  <label>股票代號<input id="code" placeholder="例如 2330" autocomplete="off" maxlength="8"></label>
+  <label>下載期間<select id="years"><option value="1">1 年</option><option value="3">3 年</option><option value="5" selected>5 年</option><option value="10">10 年</option></select></label>
+  <div class="err" id="aerr" role="alert"></div><div class="row"><button class="pri" id="addgo">下載並開啟</button><button type="button" data-close>取消</button></div></form></dialog>
+<dialog id="dkey" aria-labelledby="kt"><form id="fkey"><h2 id="kt">富果行情 API 金鑰（選用）</h2><p>想要盤中報價與盤中到價提醒才需要。到 <a href="https://developer.fugle.tw/docs/key" target="_blank" rel="noopener" style="color:var(--acc)">富果開發者網站</a> 登入後新增「行情 API」金鑰，再貼到這裡。金鑰以 Windows 加密存在這台電腦，只會送到富果。</p>
+  <label>API 金鑰<input id="akey" type="password" autocomplete="off"></label>
+  <div class="err" id="kerr" role="alert"></div><div class="row"><button class="pri">儲存並測試</button><button type="button" data-close>取消</button><button type="button" id="keydel" style="margin-left:auto">移除金鑰</button></div></form></dialog>
+<script src="chart-lib.js"></script>
+<script src="app.js"></script>
+</body></html>
