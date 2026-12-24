@@ -47,7 +47,8 @@ header>*{flex:none}header select{max-width:190px;font-weight:700;background:var(
   <span class="ind"><button id="pv" aria-pressed="true" title="從最近的轉折低點各拉一段成交量分布，取平均與極值">VPVR 2.0</button><button data-pop="pv" aria-expanded="false" aria-label="VPVR 2.0 參數" title="VPVR 2.0 參數"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button></span>
   <span class="ind"><button id="vp" aria-pressed="true" title="拖曳選取區間，只計算那一段的成交量分布">VRVP</button><button data-pop="vp" aria-expanded="false" aria-label="VRVP 參數" title="VRVP 參數"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button></span>
   <span class="ind"><button id="sub" aria-pressed="false" title="顯示或隱藏下方附圖">附圖</button><button data-pop="sub" aria-expanded="false" aria-label="附圖 參數" title="附圖 參數"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button></span>
-  <span class="ind"><button id="dvrun" aria-pressed="false" title="判斷 A/D 和股價有沒有背離，直接給結論與建議">背離分析</button><button id="dvtour" aria-pressed="false" title="照順序一步一步解讀">逐步解讀</button></span>
+  <span class="ind"><button id="tarun" aria-pressed="false" title="短中長期、型態、支撐壓力與操作建議">盤勢解讀</button><button id="tatour" aria-pressed="false" aria-label="盤勢解讀：一步一步帶我看" title="盤勢解讀：一步一步帶我看"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h4v-4h4v-4h4V7h4M14 4l6 3-3 5"/></svg></button></span>
+  <span class="ind"><button id="dvrun" aria-pressed="false" title="判斷 A/D 和股價有沒有背離，直接給結論與建議">背離分析</button><button id="dvtour" aria-pressed="false" aria-label="背離分析：一步一步帶我看" title="背離分析：一步一步帶我看"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h4v-4h4v-4h4V7h4M14 4l6 3-3 5"/></svg></button></span>
 </div>
 <style>
 nav{border-right:1px solid var(--rule);overflow-y:auto;scrollbar-width:none;padding:4px 2px}
@@ -57,7 +58,7 @@ nav hr{border:0;border-top:1px solid var(--rule);margin:4px 6px}
 </style>
 <nav id="tools" aria-label="畫圖工具"></nav>
 <style>
-main{position:relative;overflow:hidden}
+main{position:relative;overflow:hidden;isolation:isolate}
 #chart{position:absolute;inset:0;touch-action:none}
 #chart.draw *{cursor:crosshair!important}#chart.hit *{cursor:move!important}#chart.ew *{cursor:ew-resize!important}
 #leg{position:absolute;left:12px;top:8px;right:80px;pointer-events:none;z-index:3;font-variant-numeric:tabular-nums;font-size:14px;display:flex;flex-wrap:wrap;gap:0 12px}
@@ -107,6 +108,7 @@ dialog select{display:block;width:100%;margin-top:4px;background:var(--bg)}
 <aside id="panel" hidden>
   <section><h2>行情與到價提醒</h2><p id="live">連線中</p><p>選取一條線，按「到價提醒」就會盯價，觸發一次後自動關閉。盯價時請保持此頁開啟。</p>
     <div class="row"><button id="refresh">立即更新</button><button id="keyb">行情金鑰</button><button id="noti">開啟桌面通知</button></div><ul id="alog"></ul></section>
+  <section><h2>我的持股</h2><p id="holdinfo"></p><div class="row"><button id="holdb">輸入或更新持股</button></div></section>
   <section><h2>自動畫線</h2><p>依目前畫面看得到的 K 棒計算；再按一次會換掉同類的舊線。</p>
     <div class="row"><button data-auto="sr">支撐壓力</button><button data-auto="tl">趨勢線</button><button data-auto="fib">波段斐波那契</button><button data-auto="clear">清除自動線</button></div></section>
   <section><h2>畫線清單</h2><p id="empty">還沒有畫線。</p><ul id="list"></ul>
@@ -128,6 +130,11 @@ dialog select{display:block;width:100%;margin-top:4px;background:var(--bg)}
 .dvr{background:var(--panel);border-radius:8px;padding:10px 12px;margin:10px 0}.dvr p{margin:2px 0 0}#dv i.y,#dv .y>b{color:var(--up)}#dv i.n,#dv .n>b{color:var(--down)}#dv i.ok,#dv .ok>b{color:var(--acc)}#dv i.no,#dv .no>b{color:light-dark(#b35300,#ff9a4d)}#dvb>p.dvh{font-size:13px;color:var(--mute)}
 .dvl{list-style:none;margin:0 0 10px;padding:0}.dvl button{display:flex;width:100%;gap:8px;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--rule);border-radius:0;padding:0 2px;min-height:34px;white-space:normal}.dvl span{flex:1}.dvl i{font-style:normal;font-weight:700;width:16px;text-align:center}.dvl small{font-size:13px;color:var(--mute)}
 @media(max-width:700px){#dv{left:8px;top:auto;bottom:8px;max-height:52vh}}
+#dv .hd{display:inline-block}#dv h3.y{color:var(--up)}#dv h3.n{color:var(--down)}.pl{display:inline-block;padding:1px 8px;border-radius:20px;font-size:14px;font-weight:600;background:var(--panel);white-space:nowrap}.pl.y{color:var(--up);background:color-mix(in srgb,var(--up) 12%,transparent)}.pl.n{color:var(--down);background:color-mix(in srgb,var(--down) 13%,transparent)}
+.tt{width:100%;border-collapse:collapse;margin:8px 0;font-size:14px}.tt th{font-weight:500;text-align:left;color:var(--mute);padding:5px 4px 5px 0;white-space:nowrap}.tt td{padding:4px 0}.tt tr+tr{border-top:1px solid var(--rule)}.kv td{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.ps{display:grid;grid-template-columns:auto auto auto;gap:4px 12px;background:var(--panel);border-radius:8px;padding:8px 12px;margin:8px 0}.ps small{display:block;font-size:13px;color:var(--mute)}.ps b{font-size:14px;font-variant-numeric:tabular-nums}.ps b.y{color:var(--up)}.ps b.n{color:var(--down)}
+.ac{border-left:3px solid var(--rule);padding-left:10px;margin:8px 0}.ac>div{display:flex;gap:8px;align-items:center}#dv .ac p{color:var(--ink);font-size:14px;margin:2px 0 0}
+.ld{list-style:none;margin:4px 0 10px;padding:0;font-size:14px;font-variant-numeric:tabular-nums}.ld li{display:grid;grid-template-columns:12px 1fr auto 66px;gap:8px;align-items:center;padding:3px 4px}.ld i{width:10px;height:10px;border-radius:3px}.ld small{text-align:right;color:var(--mute);font-size:13px}.ld .on{background:var(--panel);border-radius:5px}
 </style>
 <div class="pop" id="dv" role="dialog" aria-label="A/D 背離分析" hidden><header><h2 id="dvt"></h2><button id="dvx" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div id="dvb" aria-live="polite"></div></div>
 <div class="pop" id="pop-pv" role="dialog" aria-label="VPVR 2.0 參數" hidden><header><h2>VPVR Fixed Range 2.0</h2><button data-x aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
@@ -162,6 +169,12 @@ dialog select{display:block;width:100%;margin-top:4px;background:var(--bg)}
   <label>股票代號<input id="code" placeholder="例如 2330" autocomplete="off" maxlength="8"></label>
   <label>下載期間<select id="years"><option value="1">1 年</option><option value="3">3 年</option><option value="5" selected>5 年</option><option value="10">10 年</option></select></label>
   <div class="err" id="aerr" role="alert"></div><div class="row"><button class="pri" id="addgo">下載並開啟</button><button type="button" data-close>取消</button></div></form></dialog>
+<dialog id="dhold" aria-labelledby="ht"><form id="fhold"><h2 id="ht">我的持股</h2><p>只存在這個瀏覽器，不會上傳，也不會放進公開網址。重新匯入會取代整份持股。</p>
+  <label>匯入持股檔<input type="file" id="h-file" accept=".md,.csv,.txt"></label>
+  <label>或貼上持股表<textarea id="h-paste" placeholder="代號,股數,均價,停損&#10;2330,1000,2000,1900"></textarea></label>
+  <h3 id="h-cur" style="font-size:15px;margin:4px 0 6px"></h3><div class="vpset" style="grid-template-columns:1fr 1fr 1fr"><label>股數<input id="h-sh" type="number" min="0" step="any"></label><label>均價<input id="h-cost" type="number" min="0" step="any"></label><label>停損價（選填）<input id="h-sl" type="number" min="0" step="any"></label></div>
+  <label>總資金，含現金（選填，用來算 15% 上限與可買張數）<input id="h-cap" type="number" min="0" step="any"></label>
+  <div class="err" id="herr" role="alert"></div><div class="row"><button class="pri">儲存</button><button type="button" data-close>取消</button><button type="button" id="hclear" style="margin-left:auto">清除全部持股</button></div></form></dialog>
 <dialog id="dkey" aria-labelledby="kt"><form id="fkey"><h2 id="kt">富果行情 API 金鑰（選用）</h2><p>想要盤中報價與盤中到價提醒才需要。到 <a href="https://developer.fugle.tw/docs/key" target="_blank" rel="noopener" style="color:var(--acc)">富果開發者網站</a> 登入後新增「行情 API」金鑰，再貼到這裡。金鑰以 Windows 加密存在這台電腦，只會送到富果。</p>
   <label>API 金鑰<input id="akey" type="password" autocomplete="off"></label>
   <div class="err" id="kerr" role="alert"></div><div class="row"><button class="pri">儲存並測試</button><button type="button" data-close>取消</button><button type="button" id="keydel" style="margin-left:auto">移除金鑰</button></div></form></dialog>
