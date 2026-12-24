@@ -1,9 +1,10 @@
 {
+const priv = window.KDP || null;        // 私人版（claude.ai）才有：private.js 提供股價、持股、報告與雲端儲存
 const LC = LightweightCharts, $ = id => document.getElementById(id), DAY = 86400;
-const store = {
-  get(k, d){ try{ const v = localStorage.getItem('kd:'+k); return v ? JSON.parse(v) : d }catch{ return d } },
-  set(k, v){ try{ localStorage.setItem('kd:'+k, JSON.stringify(v)); return true }catch{ return false } },
-  del(k){ try{ localStorage.removeItem('kd:'+k) }catch{} }
+const mem = {}, store = {              // 私人版在瀏覽器空間不能用時改放記憶體，股價重抓就有
+  get(k, d){ if(k in mem) return JSON.parse(mem[k]); try{ const v = localStorage.getItem('kd:'+k); return v ? JSON.parse(v) : d }catch{ return d } },
+  set(k, v){ try{ localStorage.setItem('kd:'+k, JSON.stringify(v)); delete mem[k]; if(priv && k==='syms') priv.saveSyms(v); return true }catch{ if(!priv) return false; mem[k] = JSON.stringify(v); return true } },
+  del(k){ delete mem[k]; try{ localStorage.removeItem('kd:'+k) }catch{} }
 };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 const COLORS = ['#2f5bff','#e0332f','#0f9d6b','#e08a00','#9b3fd1','#0a93b5','#7a7a85'];
@@ -453,8 +454,9 @@ const code = s => (s.match(/^(\d{4,6}[A-Z]?)(?=\s|$)/)||[])[1], quoteAt = {}; le
 const hosted = !['localhost','127.0.0.1'].includes(location.hostname);
 let db = null, dbState = 'wait', timer;
 const status = s => { $('save').textContent = s };
-const docOf = s => db.doc(s.replace(/[\\/:*?"<>|.\x00-\x1f]/g,'_').trim());
+const docOf = s => priv ? priv.docOf(db, s) : db.doc(s.replace(/[\\/:*?"<>|.\x00-\x1f]/g,'_').trim());
 const SAY = {wait:'已存在這個瀏覽器，正在連線雲端。', ok:'已自動存到程式資料夾裡的 data 資料夾，每檔股票一個 JSON 檔。', off:'無法寫入 data 資料夾，目前只存在瀏覽器裡。請確認 Start.bat 的視窗還開著。', demo:'示範資料的畫線只存在這個瀏覽器。', local:'畫線已存在這個瀏覽器，不會上傳。換裝置或清除瀏覽資料前，請先匯出 JSON。'};
+if(priv) Object.assign(SAY, {wait:'正在連線到你的 Claude 帳號。', ok:'畫線已自動存到你的 Claude 帳號，換裝置打開也看得到。', off:'目前連不到雲端，畫線先存在這個瀏覽器。'});
 let busy = Promise.resolve();
 function sync(){ busy = busy.then(doSync, doSync); return busy }
 async function doSync(){
@@ -484,10 +486,10 @@ function finmind(p){                  // 把本機伺服器的 fm/price、fm/nam
   if(g('from')){ q.set('start_date', g('from')); q.set('end_date', g('to')) }
   return 'https://api.finmindtrade.com/api/v4/data?'+q;
 }
-const api = async (p, o = {}) => { if(hosted && p==='status') return {key:false};
+const api = async (p, o = {}) => { if(priv) return priv.api(p); if(hosted && p==='status') return {key:false};
   let r; try{ r = await (hosted ? fetch(finmind(p), {cache:'no-store'}) : fetch('/api/'+p, {...o, headers:{'X-Kd':'1'}, cache:'no-store'})) }catch{ const e = Error(hosted ? '連不到 FinMind，請檢查網路後再試' : '連不到本機程式，請重新執行 Start.bat'); e.code = 0; throw e }
   if(!r.ok){ const e = Error({401:'行情金鑰無效或尚未設定',403:'目前方案不支援這項資料',402:'免費查詢次數已用完，請一小時後再試',404:'查無資料',429:'查詢太頻繁，稍後會自動再試'}[r.status]||`行情來源回應錯誤（${r.status}）`); e.code = r.status; throw e } return r.json() };
-if(hosted) dbState = 'local'; else { db = {doc:k => ({ async get(){ const v = await api('doc?k='+encodeURIComponent(k)); return {exists:!!v, data:() => ({...v, items:JSON.stringify(v.items)}), metadata:{}} }, set:v => api('doc?k='+encodeURIComponent(k), {method:'POST', body:JSON.stringify({...v, items:JSON.parse(v.items)})}) })};
+if(priv) priv.db.then(d => { db = d; dbState = d ? 'ok' : 'off'; sync() }); else if(hosted) dbState = 'local'; else { db = {doc:k => ({ async get(){ const v = await api('doc?k='+encodeURIComponent(k)); return {exists:!!v, data:() => ({...v, items:JSON.stringify(v.items)}), metadata:{}} }, set:v => api('doc?k='+encodeURIComponent(k), {method:'POST', body:JSON.stringify({...v, items:JSON.parse(v.items)})}) })};
 dbState = 'ok' }
 
 /* ---------- 介面 ---------- */
@@ -705,6 +707,7 @@ $('panel').addEventListener('click', e => { const k = e.target.dataset.auto; if(
 /* ---------- 匯出／還原 ---------- */
 async function out(name, text){
   const file = name.replace(/[^\p{L}\p{N} ._-]/gu,'');
+  if(priv) return hint(await priv.save(file, text));
   const u = URL.createObjectURL(new Blob([text])), l = el('a', {href:u, download:file}); l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); hint('已匯出 '+file);
 }
 const vpOut = d => { const f = d.type==='frvp' && profile(d.pts[0].t, d.pts[1].t); return f ? {profile:{POC:rp(f.poc), VAH:rp(f.vah), VAL:rp(f.val)}} : {} };
@@ -1220,6 +1223,7 @@ $('tarun').onclick = () => taRun(false); $('tatour').onclick = () => taRun(true)
 // 金鑰（唯讀）只存在這個瀏覽器，只送到 api.github.com；報告內容只放在記憶體，不寫入瀏覽器儲存空間
 const GH = 'https://api.github.com/repos/real183456-rgb/investment-research/contents/', GHF = {hold:'trading/持股/最新持股.md', idx:'companies/README.md'};
 let ghAt = 0, ghErr = '', ghBusy = null, fzIdx = null; const fzDoc = {};
+const linked = () => !!(priv || store.get('gh',''));
 async function ghGet(path, key = store.get('gh','')){
   let r; try{ r = await fetch(GH+path.split('/').map(encodeURIComponent).join('/'), {headers:{Authorization:'Bearer '+key, Accept:'application/vnd.github.raw+json'}, cache:'no-store', signal:AbortSignal.timeout(15000)}) }catch{ throw Error('連不到 GitHub，請檢查網路') }
   if(!r.ok) throw Error({401:'GitHub 金鑰無效或已過期，請重新連結', 403:'GitHub 暫時拒絕讀取，請稍後再試', 404:'金鑰讀不到 investment-research，請確認建立時有選到這個程式庫'}[r.status]||`GitHub 回應錯誤（${r.status}）`);
@@ -1230,8 +1234,8 @@ function ghHold(text){                   // 部位控管每日自動產生的持
   return {list, asof:(text.match(/(\d{4}-\d{2}-\d{2} \d{2}:\d{2})[^，。]*更新/)||text.match(/最新持股（(\d{4}-\d{2}-\d{2})/)||[])[1]||''};
 }
 function ghSync(force){                  // 10 分鐘內不重抓；失敗時保留上次的持股
-  if(!store.get('gh','')) return Promise.resolve(); if(ghBusy) return ghBusy; if(!force && Date.now()-ghAt < 6e5) return Promise.resolve();
-  return ghBusy = (async () => { try{ const [h, i] = await Promise.all([ghGet(GHF.hold).then(ghHold), ghGet(GHF.idx).then(fzIndex)]); if(!store.get('gh','')) return; fzIdx = i; for(const k in fzDoc) delete fzDoc[k];
+  if(!linked()) return Promise.resolve(); if(ghBusy) return ghBusy; if(!force && Date.now()-ghAt < 6e5) return Promise.resolve();
+  return ghBusy = (async () => { try{ const R = priv && await priv.research(), [h, i] = await Promise.all(priv ? [priv.hold().then(ghHold), R.idx] : [ghGet(GHF.hold).then(ghHold), ghGet(GHF.idx).then(fzIndex)]); if(!linked()) return; fzIdx = i; for(const k in fzDoc) delete fzDoc[k]; if(R) Object.assign(fzDoc, R.doc);
     store.set('hold', {list:h.list, cap:holdAll().cap||null, at:ymd(twNow()), src:'gh', asof:h.asof}); ghErr = ''; ghAt = Date.now() }catch(e){ ghErr = e.message; ghAt = Date.now()-54e4 } finally { ghBusy = null; holdUi() } })();
 }
 const fzN = x => x==null ? null : parseFloat(String(x).replace(/,/g,''));
@@ -1257,7 +1261,7 @@ function fzParse(md, r){                 // 摘要.md：研究日期、基準價
     exp:ex ? fzN(ex[1]) : null, eps:E, roic:/失真/.test(r.roic||'') ? null : fzN(((r.roic||'').match(/中位數\s*(-?[\d.]+)%/)||[])[1]), stop:(g(/^停損條件[^：\n]*：([^\n]+)/m)||'').trim(), next:(g(/^下次檢查：([^\n]+)/m)||'').trim(), zone:z};
 }
 async function fzLoad(c){                // 回傳 null＝沒有連結；{none}＝沒有報告；{err}＝讀取失敗
-  if(!c || !store.get('gh','')) return null; await ghSync(); if(!fzIdx) return {err:ghErr||'研究報告讀取失敗'}; const r = fzIdx[c]; if(!r || !r.dir) return {none:true};
+  if(!c || !linked()) return null; await ghSync(); if(!fzIdx) return {err:ghErr||'研究報告讀取失敗'}; const r = fzIdx[c]; if(!r || !r.dir) return {none:true};
   try{ return fzDoc[c] = fzDoc[c] || fzParse(await ghGet(`companies/${r.dir}/摘要.md`), r) }catch(e){ return {err:e.message} }
 }
 /* ---------- 基本面、估值與綜合評估 ---------- */
@@ -1310,20 +1314,20 @@ function parseHold(text){                // 接受 GitHub 持股表（Markdown �
 }
 const holdSave = (list, cap) => { const o = {list, cap:cap||null, at:ymd(twNow())}; if(!store.set('hold', o)) return $('herr').textContent = '瀏覽器空間不足，沒有存下來。'; holdUi(); if(dv && dv.kind==='ta' && dv.R.P){ dvCalc(); dvStep(0) } };
 function holdUi(){
-  const o = holdAll(), mv = c => o.list[c].sh*(o.list[c].px||o.list[c].cost), k = Object.keys(o.list).sort((a,b) => mv(b)-mv(a)), h = holdOf(sym), on = !!store.get('gh','');
+  const o = holdAll(), mv = c => o.list[c].sh*(o.list[c].px||o.list[c].cost), k = Object.keys(o.list).sort((a,b) => mv(b)-mv(a)), h = holdOf(sym), on = linked();
   $('holdinfo').textContent = (k.length ? `${k.length} 檔，${o.src?`部位控管 ${o.asof} 更新，自動同步`:`${o.at} 手動輸入`}。${h?`這檔 ${lot(h.sh)}，均價 ${fmt(h.cost)}。`:'目前這檔不在持股內。'}` : on ? '目前沒有持股。' : '還沒有持股。連結後會自動同步，不用自己輸入。') + (on&&ghErr ? ` 同步失敗：${ghErr}。${k.length?'先沿用上次的持股。':''}` : '');
   $('holdlist').replaceChildren(...k.map(c => { const b = el('button', {type:'button', textContent:`${c} ${o.list[c].n||''}`.trim(), onclick:() => openCode(c, 5, o.list[c].n)}); b.setAttribute('aria-pressed', c===code(sym)); return b }));
-  $('ghb').textContent = on ? '連結設定' : '連結部位控管與研究報告'; $('ghnow').hidden = !on; $('holdb').textContent = on ? '填總資金' : '手動輸入持股';
+  $('ghb').textContent = on ? '連結設定' : '連結部位控管與研究報告'; $('ghnow').hidden = !on; $('ghb').hidden = !!priv; $('holdb').textContent = on ? '填總資金' : '手動輸入持股';
   for(const e of document.querySelectorAll('#dhold .man')) e.hidden = on; $('h-sh').value = h?.sh??''; $('h-cost').value = h?.cost??''; $('h-sl').value = h?.sl??''; $('h-cap').value = o.cap??''; $('h-cur').textContent = code(sym) ? `目前這檔：${sym}` : '請先切換到股票，才能單獨修改'; $('hclear').hidden = on || !k.length;
 }
 $('ghb').onclick = () => { $('gerr').textContent = ''; $('gkey').value = ''; $('gdel').hidden = !store.get('gh',''); $('dgh').showModal() };
-$('ghnow').onclick = async () => { const b = $('ghnow'); b.disabled = true; b.textContent = '同步中'; await ghSync(true); b.disabled = false; b.textContent = '立即同步'; hint(ghErr ? '同步失敗：'+ghErr : '已同步持股與研究報告') };
+$('ghnow').onclick = async () => { const b = $('ghnow'); b.disabled = true; b.textContent = '同步中'; if(priv){ hint(await priv.sync()); b.disabled = false; b.textContent = '立即同步'; return } await ghSync(true); b.disabled = false; b.textContent = '立即同步'; hint(ghErr ? '同步失敗：'+ghErr : '已同步持股與研究報告') };
 $('fgh').onsubmit = async e => { e.preventDefault(); const k = $('gkey').value.trim(), er = $('gerr'), go = $('ggo'); if(!/^(github_pat_|ghp_)\w{20,}$/.test(k)) return er.textContent = '請貼上 github_pat_ 開頭的金鑰。';
   go.disabled = true; er.textContent = '測試中。'; try{ ghHold(await ghGet(GHF.hold, k)); if(!store.set('gh', k)) throw Error('瀏覽器空間不足，無法儲存'); $('gkey').value = ''; await ghSync(true); if(ghErr) throw Error(ghErr); $('dgh').close(); hint(`已連結，同步 ${Object.keys(holdAll().list).length} 檔持股、${Object.keys(fzIdx).length} 檔研究報告`) }catch(x){ er.textContent = x.message } finally { go.disabled = false } };
 $('gdel').onclick = () => { store.del('gh'); if(holdAll().src) store.del('hold'); fzIdx = null; fzCur = null; ghAt = 0; ghErr = ''; for(const k in fzDoc) delete fzDoc[k]; $('dgh').close(); if(dv && dv.kind==='ta') dvClose(); holdUi(); hint('已中斷連結，並清除這個瀏覽器的持股') };
 addEventListener('visibilitychange', () => { if(!document.hidden) ghSync() });
 $('holdb').onclick = () => { $('herr').textContent = ''; holdUi(); $('dhold').showModal() };
-$('fhold').onsubmit = async e => { e.preventDefault(); if(store.get('gh','')){ store.set('hold', {...holdAll(), cap:+$('h-cap').value||null}); holdUi(); $('dhold').close(); return hint('總資金已存在這個瀏覽器') } const f = $('h-file').files[0], t = f ? await readFile(f) : $('h-paste').value, cap = +$('h-cap').value||null; let list = holdAll().list;
+$('fhold').onsubmit = async e => { e.preventDefault(); if(linked()){ store.set('hold', {...holdAll(), cap:+$('h-cap').value||null}); holdUi(); $('dhold').close(); return hint('總資金已存在這個瀏覽器') } const f = $('h-file').files[0], t = f ? await readFile(f) : $('h-paste').value, cap = +$('h-cap').value||null; let list = holdAll().list;
   if(t.trim()){ const n = parseHold(t); if(!Object.keys(n).length) return $('herr').textContent = '找不到持股。需要代號、股數、均價三欄。'; list = n }
   else if(code(sym)){ const sh = +$('h-sh').value, cost = +$('h-cost').value; list = {...list}; if(sh>0 && cost>0) list[code(sym)] = {...list[code(sym)], n:sym.replace(/^\S+\s*/,''), sh, cost, sl:+$('h-sl').value||null}; else if(!sh){ if(!list[code(sym)] && cap===(holdAll().cap??null)) return $('herr').textContent = '還沒輸入內容。請選檔案、貼上表格，或填股數和均價。'; delete list[code(sym)] } else return $('herr').textContent = '請填股數和均價。' }
   $('h-file').value = ''; $('h-paste').value = ''; holdSave(list, cap); $('dhold').close(); hint(`持股已存在這個瀏覽器，共 ${Object.keys(list).length} 檔`) };
@@ -1340,7 +1344,7 @@ function withDaily(s, f){            // 提醒一律以日線計算
 }
 async function candles(c, from){
   const end = ymd(twNow()), rows = (d, f) => (d||[]).map(f).filter(x => x.slice(1,5).every(v => v>0));
-  if(!hasKey){                        // 免金鑰：FinMind 盤後日線
+  if(!hasKey || priv){                // 免金鑰：FinMind 盤後日線
     const j = await api(`fm/price?s=${c}&from=${from}&to=${end}`); if(j.status && j.status!==200){ const e = Error('FinMind 暫時無法提供資料：'+(j.msg||j.status)); e.code = j.status; throw e }
     return rows(j.data, x => [utc(x.date.slice(0,10)), x.open, x.max, x.min, x.close, x.Trading_Volume||0]);
   }
@@ -1353,7 +1357,7 @@ async function candles(c, from){
   }
   return out;
 }
-async function nameOf(c){ if(hasKey) try{ return (await api('quote?s='+c)).name||'' }catch(x){ if(x.code!==404) throw x } const j = await api('fm/name?s='+c); return j.data?.[0]?.stock_name||'' }
+async function nameOf(c){ if(hasKey && !priv) try{ return (await api('quote?s='+c)).name||'' }catch(x){ if(x.code!==404) throw x } const j = await api('fm/name?s='+c); return j.data?.[0]?.stock_name||'' }
 function merge(s, rows){
   if(!rows.length) return; const m = new Map(store.get('bars:'+s, []).map(b => [b[0], b])); for(const b of rows) m.set(b[0], b);
   const all = [...m.values()].sort((a,b) => a[0]-b[0]); if(!store.set('bars:'+s, all)) live('瀏覽器空間不足，股價沒有存下來，請移除不用的商品。');
@@ -1424,25 +1428,27 @@ async function pollQuotes(){
     if(!hasKey){                      // 沒有即時報價：每小時檢查一次盤後日線，以收盤價判斷提醒
       let okAll = true;
       for(const s of watch){ if((due[s]||0) > Date.now()) continue; due[s] = Date.now()+3600e3; if(!await history(s)){ okAll = false; break } const b = store.get('bars:'+s, []).at(-1); if(b) check(s, b[4]) }
-      if(okAll) live(`盤後日線（FinMind，免金鑰）。每小時檢查一次，提醒以收盤價判斷。提醒中 ${count(watch)} 條。${hosted ? '' : '設定富果金鑰後可改用盤中報價。'}`); return;
+      if(okAll) live(`${priv ? '盤後日線' : '盤後日線（FinMind，免金鑰）'}。每小時檢查一次，提醒以收盤價判斷。提醒中 ${count(watch)} 條。${priv ? priv.note() : hosted ? '' : '設定富果金鑰後可改用盤中報價。'}`); return;
     }
     for(const s of watch){
       const n = Date.now(); calls = calls.filter(t => n-t < 60000); if(calls.length>=45) break;
       if((due[s]||0) > n) continue; calls.push(n); due[s] = n + (isOpen() ? (s===sym?15e3:60e3) : 600e3);
-      try{ await quote(s) }catch(e){ live(e.message); if(e.code!==404) return; continue }
+      try{ await quote(s) }catch(e){ live(e.message); if(e.code===503) return hasKey = false, due = {}; if(e.code!==404) return; continue }
     }
     live(`${isOpen()?'盤中，每 15 秒更新目前股票':'非交易時段，每 10 分鐘檢查一次'}。提醒中 ${count(watch)} 條。`);
   } finally { ticking = false }
 }
 setInterval(pollQuotes, 3000); setInterval(() => ready && loadChips(sym), 600e3);
 async function boot(){
-  ghSync();
+  if(priv) await priv.start({syms, setSyms(l){ store.set('syms', l); fillSyms() }, resync:() => ghSync(true).then(() => { if(dv && dv.kind==='ta' && dv.R.P && !dv.step) taRun(false) })});
+  const hs = ghSync();
   drawLog(); const nb = $('noti'), pn = () => { nb.hidden = !window.Notification || Notification.permission!=='default' }; pn(); nb.onclick = async () => { beepReady(); await Notification.requestPermission(); pn() };
   try{ hasKey = (await api('status')).key }catch(e){ return live(e.message) }
   ready = true; if(hasKey) await history(sym); pollQuotes();
+  if(priv && sym===DEMO){ await hs; const f = $('holdlist').firstChild; if(f && sym===DEMO) f.click() }     // 第一次打開直接看最大的持股
 }
 addEventListener('pointerdown', beepReady, {once:true});
-$('refresh').onclick = async () => { live('更新中'); due[sym] = 0; if(hasKey) await history(sym); pollQuotes() };
+$('refresh').onclick = async () => { live('更新中'); due[sym] = 0; if(priv) hasKey = (await api('status')).key; if(hasKey) await history(sym); pollQuotes() };
 $('addb').onclick = () => { $('aerr').textContent = ''; $('code').value = $('cname').value = ''; $('nsug').hidden = true; nameList(); $('dadd').showModal(); $('code').focus() };
 $('keyb').hidden = hosted;            // 富果金鑰只給電腦版用，不放在公開網址的瀏覽器儲存空間
 $('keyb').onclick = () => { $('kerr').textContent = ''; $('akey').value = ''; $('keydel').hidden = !hasKey; $('dkey').showModal() };
