@@ -1136,7 +1136,9 @@ function taAnalyse(){
   add('lv','支撐與壓力', !Z.dn[0]||!Z.up[0] ? ['–',Z.dn[0]?'上方沒有壓力':'下方沒有支撐','m'] : (Z.up[0].p-c) > (c-Z.dn[0].p)*1.5 ? ['▲','離支撐近','y'] : (c-Z.dn[0].p) > (Z.up[0].p-c)*1.5 ? ['▼','離壓力近','n'] : ['–','在中間','m'], 120, '把前波高低點、成交密集區和重要均線放在一起，1.5% 以內算同一區。越多來源重疊，那個價位越重要。',
     `上方壓力：${Z.up.slice(0,3).map(lt).join('；')||'沒有明顯壓力'}。下方支撐：${Z.dn.slice(0,3).map(lt).join('；')||'沒有明顯支撐'}。`, '靠近支撐買、停損比較近；靠近壓力買，漲不上去就容易套牢。',
     [...Z.up.slice(0,3).map((r,i) => ln(r.p,'壓力'+(i+1),TAC.up)), ...Z.dn.slice(0,3).map((r,i) => ln(r.p,'支撐'+(i+1),TAC.dn))]);
-  (h ? taHold : taNew)(R, ln, add); return R;
+  fzSteps(R, add, ln); (h ? taHold : taNew)(R, ln, add);
+  if(R.fz){ const m = R.mix = fzMix(R, R.fz), p = R.P.at(-1); p.t = '操作計畫：'+m.h; p.m = [p.m[0]===m.p[0][1][0]?p.m[0]:'–', '綜合', m.t]; p.look = '把技術面、基本面和估值放在一起。風險先看技術面；估值只決定要不要續抱、買回或加碼。'; p.why = `${m.s}\n${p.why}` }
+  return R;
 }
 const taDir = R => { const n = {1:'偏多',0:'整理',[-1]:'偏空'}, T = R.T; return `長期${n[T.long]??'不明'}、中期${n[T.mid]??'不明'}、短期${n[T.short]}` };
 function taHold(R, ln, add){            // 持股：依個股技術規則 v1.1 的等級，再配合成本與部位大小
@@ -1144,7 +1146,7 @@ function taHold(R, ln, add){            // 持股：依個股技術規則 v1.1 �
   const px = k => { const s = syms().find(q => code(q)===k), b = s && store.get('bars:'+s, []).at(-1); return k===code(sym) ? c : b ? b[4] : H.list[k].px||H.list[k].cost }, tot = Object.keys(H.list).reduce((a,k) => a+H.list[k].sh*px(k),0), mv = c*h.sh, pl = (c-h.cost)*h.sh, base = H.cap||tot, w = mv/base*100, wn = H.cap ? '總資金' : '持股市值', over = w>15 && (H.cap || Object.keys(H.list).length>3);
   const sl = h.sl||null, gone = c<T.low20, lock = !gone && pl>0 && T.early>T.low20 && T.early<c-T.atr, trail = lock ? T.early : T.low20, below = Z.dn.find(r => r.p < c-T.atr*.5), tr = gone ? Math.max((below ? below.p : c)-T.atr*.5, 0) : trail, useSl = sl && sl>=tr, stop = useSl ? sl : tick(tr), sn = useSl ? '你的停損' : stop>h.cost ? '建議移動停利' : '建議停損', near = sl && c<=sl*1.05;
   const far = c-T.e20>2*T.atr, lv = sl && c<=sl ? '停損' : bad.length-rec.length>=2 ? '減碼' : bad.length||pen.length||near||gone||c<T.early ? '注意' : '正常', canAdd = lv==='正常' && pl>0 && !over && T.mid>0 && T.short>=0 && (g.z.here || pat&&pat.st>0) && !far, tgt = c<T.e20 ? T.e20 : Z.up[0]?.p, r1 = Z.up[0];
-  R.lv = lv; R.head = {停損:'已跌破停損價，依規則出場', 減碼:'不加碼，規則上該減碼', 注意:'觀望：續抱，但停止加碼', 正常:canAdd?'可以小量加碼':'續抱觀望，現在不急著加碼'}[lv];
+  R.lv = lv; R.canAdd = canAdd; R.over = over; R.head = {停損:'已跌破停損價，依規則出場', 減碼:'不加碼，規則上該減碼', 注意:'觀望：續抱，但停止加碼', 正常:canAdd?'可以小量加碼':'續抱觀望，現在不急著加碼'}[lv];
   R.tag = {停損:'n',減碼:'n',注意:'m',正常:'y'}[lv]; const why = [bad.length&&`已跌破 ${bad.map(x => x[0]).join('、')}${rec.length?`（現價站回 ${rec.map(x => x[0]).join('、')}，等收完確認）`:''}`, pen.length&&`現價低於 ${pen.map(x => x[0]).join('、')}，收完才算跌破`, gone&&'跌破前 20 日低點', !gone&&c<T.early&&'從 60 日高點回落超過 3 倍平均波動', near&&'離停損價不到 5%'].filter(Boolean).join('；');
   R.sum = `${taDir(R)}。${why?why+'。':'三條長線都守住。'}`;
   R.pos = [[`${lot(h.sh)}，均價`, fmt(h.cost)], ['未實現損益', `${YN(pl)}（${pct((c/h.cost-1)*100)}）`, pl>=0?'y':'n'], [`占${wn}`, `${w.toFixed(1)}%${over?H.cap?'，超過 15% 上限':'，高於 15%':''}`]];
@@ -1158,7 +1160,7 @@ function taHold(R, ln, add){            // 持股：依個股技術規則 v1.1 �
   add('plan','操作計畫：'+R.head, {停損:['▼','停損','n'],減碼:['▼','減碼','n'],注意:['–','觀望','m'],正常:canAdd?['▲','可加碼','y']:['–','續抱','m']}[lv], 120, '最後把趨勢、型態和你的成本、部位放在一起。先看有沒有觸發規則，再決定加碼、減碼或不動。', `${R.pos.map(p => p[0]+' '+p[1]).join('；')}。${R.sum}`, R.act.map(a => `${a[0]}：${a[1]}。${a[3]}`).join('\n'), L);
 }
 function taNew(R, ln, add){             // 沒有持股：適合做多、做空或區間，以及建倉範圍
-  const {T, Z, g, c, pat} = R, q = g.z, k = g.k, H = holdAll(), rr = q.rr, thin = rr!=null && rr<1.5, size = Math.min(15, .5/q.risk), chk = [['週線多頭', !!(T.w20&&T.w20.ok)], ['回測轉強', T.pull]], rs = R.rs = bench && T.r60!=null ? T.r60-bench : null, zt = `${S0(q.lo)}～${S0(q.hi)}`;
+  const {T, Z, g, c, pat} = R, q = g.z, k = g.k, H = holdAll(), rr = q.rr, thin = R.thin = rr!=null && rr<1.5, size = Math.min(15, .5/q.risk), chk = [['週線多頭', !!(T.w20&&T.w20.ok)], ['回測轉強', T.pull]], rs = R.rs = bench && T.r60!=null ? T.r60-bench : null, zt = `${S0(q.lo)}～${S0(q.hi)}`;
   R.head = {long:q.here ? thin?'偏多，但現在買不划算':'適合做多，現價在建倉區' : '偏多，等拉回再買', short:'偏空，不適合做多', range:q.here?'區間操作，現在靠近下緣':'區間操作，等靠近下緣', wait:'先觀望，方向還沒一致'}[k]; R.tag = {long:'y',short:'n',range:'m',wait:'m'}[k]; R.sum = `${taDir(R)}。${pat?`型態是${R.pn}。`:''}`;
   const back = Math.max(T.e20, T.w20?T.w20.p:0);
   R.act = [
@@ -1174,13 +1176,15 @@ function taNew(R, ln, add){             // 沒有持股：適合做多、做空�
 function taBody(R){                     // 結論卡：先結論，再三個週期、型態、操作、價位階梯
   const p = (t, c) => el('p', {textContent:t, className:c||''}), pill = m => el('td', {}, el('span', {className:'pl '+m[2], textContent:m[0]+' '+m[1]})), T = R.T, row = (n, s, k) => el('tr', {}, el('th', {textContent:n}), pill(biasM(s)), pill(biasM(k.s,'法人買','法人賣','中性').map((x,i) => i===1&&k.s==null ? '沒資料' : x)));
   const L = [...taLines('plan').map(l => ({...l, n:l.z?l.n.replace(/ .*/,''):l.n})), {p:R.c, n:'現價', c:'', now:1}].sort((a,b) => b.p-a.p), hd = (t, x) => el('h4', {}, t, ...(x?[x]:[]));
-  return [el('h3', {textContent:R.head, className:'hd '+R.tag}), p(R.sum),
+  const M = R.mix, J = R.fz, d = R.fd;
+  return [...(M ? [el('h3', {textContent:M.h, className:'hd '+M.t}), p(M.s), el('div', {className:'ps mx'}, ...M.p.map(q => el('div', {}, el('small', {textContent:q[0]}), el('span', {className:'pl '+q[1][2], textContent:q[1][0]+' '+q[1][1]})))), ...(J.old ? [p(`注意：${J.old}，估值要重新確認。`,'dvh')] : []), hd('技術面結論'), el('p', {}, el('b', {textContent:R.head+'。'}), R.sum)] : [el('h3', {textContent:R.head, className:'hd '+R.tag}), p(R.sum)]),
     ...(R.pos ? [el('div', {className:'ps'}, ...R.pos.map(q => el('div', {}, el('small', {textContent:q[0]}), el('b', {textContent:q[1], className:q[2]||''}))))] : []),
     el('table', {className:'tt'}, el('tr', {}, el('th'), el('th', {textContent:'技術面'}), el('th', {textContent:'籌碼面'})), row('短期（5 天）',T.short,R.K[0]), row('中期（20 天）',T.mid,R.K[1]), row('長期（60 天以上）',T.long,R.K[2]), el('tr', {}, el('th', {textContent:'型態'}), el('td', {colSpan:2, textContent:R.pn}))),
-    hd('操作建議'), ...R.act.map(a => el('div', {className:'ac'}, el('div', {}, el('b', {textContent:a[0]}), el('span', {className:'pl '+a[2], textContent:a[1]})), p(a[3]))),
+    ...(M ? [hd('基本面與估值'), el('table', {className:'tt kv'}, ...[['估值', J.vt], ...d.zone.v.map(x => [`${x.n} 分批價`, x.b.map(S0).join('／')]), ['不新建倉價', d.zone.v.map(x => x.no&&S0(x.no)).filter(Boolean).join('、')||'未設定'], ['期望值', d.exp ? `${S0(d.exp)}（${pct(J.up)}）` : '未提供'], ['ROIC 5 年中位數', d.roic==null ? '無法比較' : d.roic+'%'], ['自估 EPS 2027E／2028E', d.eps[0]==null ? '未提供' : `${d.eps[0]}／${d.eps[1]} 元`], ['報告更新日', d.date]].map(x => el('tr', {}, el('th', {textContent:x[0]}), el('td', {textContent:x[1]}))))] : []),
+    hd(M?'技術面操作細節':'操作建議'), ...R.act.map(a => el('div', {className:'ac'}, el('div', {}, el('b', {textContent:a[0]}), el('span', {className:'pl '+a[2], textContent:a[1]})), p(a[3]))),
     ...(R.zone ? [hd(R.zone.t), el('table', {className:'tt kv'}, ...R.zone.r.map(x => el('tr', {}, el('th', {textContent:x[0]}), el('td', {textContent:x[1]}))))] : []),
     hd('價位由高到低'), el('ul', {className:'ld'}, ...L.map(l => { const d = el('i'); d.style.background = l.c||'var(--ink)'; return el('li', {className:l.now?'on':''}, d, el('span', {textContent:l.n}), el('b', {textContent:l.z?`${S0(l.z[0])}～${S0(l.z[1])}`:S0(l.p)}), el('small', {textContent:l.now?'':pct((l.p/R.c-1)*100)})) })),
-    ...(R.chk ? [p(R.chk,'dvh')] : []), p(R.note,'dvh'), p(`日線資料到 ${dstr(daily.at(-1).t)}${dv.msg?'；'+dv.msg:''}。${R.h?`持股是 ${holdAll().at||''} 輸入的，`:''}不含大盤判斷，加碼或建倉前請先對照每日大盤檢查的建議總持股。依固定規則計算，買賣由你決定。`,'dvh')];
+    ...(R.chk ? [p(R.chk,'dvh')] : []), ...(R.fzn ? [p(R.fzn,'dvh')] : []), ...(M ? [p('基本面分級是簡化規則：ROIC 中位數 15% 以上加分、8% 以下扣分，EPS 成長 10% 以上加分、衰退 5% 以上扣分。綜合評估還沒有回測過。','dvh')] : []), p(R.note,'dvh'), p(`日線資料到 ${dstr(daily.at(-1).t)}${dv.msg?'；'+dv.msg:''}。${R.h?`持股${holdAll().src?`來自部位控管（${holdAll().asof} 更新）`:`是 ${holdAll().at||''} 輸入的`}，`:''}不含大盤判斷，加碼或建倉前請先對照每日大盤檢查的建議總持股。依固定規則計算，買賣由你決定。`,'dvh')];
 }
 const taLines = k => (dv.R.lines[k]||[]).filter(l => l && l.p>0);
 function paintTA(ctx, W){
@@ -1205,12 +1209,99 @@ async function taRun(tour){
   openPop(null); setTool('cursor'); const s = sym, me = dv = {kind:'ta', step:0, R:{err:'正在讀取法人、融資與除權息資料'}, view:ts.getVisibleLogicalRange()}; $('panel').hidden = true; dvShow(); const gone = () => s!==sym || dv!==me;
   if(chipFetch && s!==DEMO){ if(chipSym!==s){ const c = await chipGet(s); if(gone()) return; if(chipSym!==s && c){ chips = c; chipSym = s } } for(let i = 0; i < 60 && chipBusyNow(); i++) await new Promise(r => setTimeout(r,250)); if(gone()) return; await chipFetch(s, ['inst','margin','div']); if(gone()) return;
     if(!bench && !holdOf(s)) try{ const b = await candles('0050', ymd(new Date(Date.now()-130*864e5))); if(b.length>60) bench = b.at(-1)[4]/b.at(-61)[4]-1 }catch{} }
+  const cd = code(s); if(cd){ const d = await fzLoad(cd); if(gone()) return; fzCur = {c:cd, d} }
   await frame(); if(gone()) return; dvCalc(); if(!dv.R.P){ dvShow(); return } dv.msg = s!==DEMO && chipMsg ? chipMsg : ''; dv.iv0 = pref.iv; if(pref.iv!=='D' && !intraday){ dv.iv = pref.iv; pref.iv = 'D'; show() } dvStep(tour?1:0);
 }
 function taKeep(){ push(); const t = bars.at(-1).t; items = [...items.filter(d => d.auto!=='ta'), ...taLines('plan').flatMap(l => l.z ? [[l.z[0],'建倉區下緣'],[l.z[1],'建倉區上緣']].map(([p,n]) => ({p,n,c:l.c})) : [l]).map(l => ({...fresh('hline',[{t,p:tick(l.p)}]), color:l.c, w:l.b?2:1, style:l.b?'solid':'dash', text:l.n, auto:'ta'}))]; changed(); hint('已存成水平線，選取後可以設到價提醒') }
 $('tarun').onclick = () => taRun(false); $('tatour').onclick = () => taRun(true);
 
 /* ---------- 我的持股：只存在這個瀏覽器 ---------- */
+/* ---------- 私人資料：從 GitHub 私人程式庫讀持股與研究報告 ---------- */
+// 金鑰（唯讀）只存在這個瀏覽器，只送到 api.github.com；報告內容只放在記憶體，不寫入瀏覽器儲存空間
+const GH = 'https://api.github.com/repos/real183456-rgb/investment-research/contents/', GHF = {hold:'trading/持股/最新持股.md', idx:'companies/README.md'};
+let ghAt = 0, ghErr = '', ghBusy = null, fzIdx = null; const fzDoc = {};
+async function ghGet(path, key = store.get('gh','')){
+  let r; try{ r = await fetch(GH+path.split('/').map(encodeURIComponent).join('/'), {headers:{Authorization:'Bearer '+key, Accept:'application/vnd.github.raw+json'}, cache:'no-store', signal:AbortSignal.timeout(15000)}) }catch{ throw Error('連不到 GitHub，請檢查網路') }
+  if(!r.ok) throw Error({401:'GitHub 金鑰無效或已過期，請重新連結', 403:'GitHub 暫時拒絕讀取，請稍後再試', 404:'金鑰讀不到 investment-research，請確認建立時有選到這個程式庫'}[r.status]||`GitHub 回應錯誤（${r.status}）`);
+  return r.text();
+}
+function ghHold(text){                   // 部位控管每日自動產生的持股表；讀到 0 檔時要表上也寫 0 檔才採用
+  const list = parseHold(text), n = +(text.match(/持股檔數\s*\|\s*(\d+)/)||[])[1]; if(!Object.keys(list).length && n!==0) throw Error('持股表的格式改變了，讀不到持股'); if(n && n!==Object.keys(list).length) throw Error(`持股表寫 ${n} 檔，只讀到 ${Object.keys(list).length} 檔，先不更新`);
+  return {list, asof:(text.match(/(\d{4}-\d{2}-\d{2} \d{2}:\d{2})[^，。]*更新/)||text.match(/最新持股（(\d{4}-\d{2}-\d{2})/)||[])[1]||''};
+}
+function ghSync(force){                  // 10 分鐘內不重抓；失敗時保留上次的持股
+  if(!store.get('gh','')) return Promise.resolve(); if(ghBusy) return ghBusy; if(!force && Date.now()-ghAt < 6e5) return Promise.resolve();
+  return ghBusy = (async () => { try{ const [h, i] = await Promise.all([ghGet(GHF.hold).then(ghHold), ghGet(GHF.idx).then(fzIndex)]); if(!store.get('gh','')) return; fzIdx = i; for(const k in fzDoc) delete fzDoc[k];
+    store.set('hold', {list:h.list, cap:holdAll().cap||null, at:ymd(twNow()), src:'gh', asof:h.asof}); ghErr = ''; ghAt = Date.now() }catch(e){ ghErr = e.message; ghAt = Date.now()-54e4 } finally { ghBusy = null; holdUi() } })();
+}
+const fzN = x => x==null ? null : parseFloat(String(x).replace(/,/g,''));
+function fzIndex(md){                    // companies/README.md：上表是報告索引，下表是同業 ROIC 與建倉區間
+  const o = {}; for(const l of md.split('\n')){ if(!/^\|\s*\d{4,6}\s*\|/.test(l)) continue; const c = l.trim().replace(/^\||\|$/g,'').split('|').map(x => x.trim()), r = o[c[0]] = o[c[0]]||{name:c[1]};
+    if(c.length>=6){ r.type = c[2]; r.dir = (l.match(/\]\(([^)\/]+)\/摘要\.md\)/)||[])[1]; r.date = c[4] } else if(c.length===4){ r.roic = c[2]; r.zone = c[3] } }
+  if(!Object.keys(o).length) throw Error('研究報告索引的格式改變了，讀不到報告'); return o;
+}
+function fzZone(z){                      // 「第一批／第二批／第三批 元；X 元以上不新建倉」，有 2027E（N+1）與 2028E（N+2）兩版
+  if(!z || /暫不設(?!，)|條件式/.test(z) && !/趨勢[^；]*條件式/.test(z)) return {cond:true, v:[]}; const re = /([\d,.]+)／([\d,.]+)／([\d,.]+)(?!\s*%)(?=\s*元|；|，|$|（)/g, v = []; let m, end = 0;
+  while(m = re.exec(z)){ const b = m.slice(1,4).map(fzN); if(b.some(x => !(x>0)) || b[0]<b[2]) continue; const pre = z.slice(end, m.index); if(/趨勢|觀察(?!型)|支撐/.test(pre)) break; if(/保守版/.test(pre)) { end = re.lastIndex; continue }
+    v.push({n:/2028E|N\+2|2028 平均/.test(pre) ? '2028E' : '2027E', b, at:re.lastIndex}); end = re.lastIndex }
+  v.forEach((x,i) => { const s = z.slice(x.at, v[i+1] ? v[i+1].at : z.length).split(/N\+2|2028E 版本/)[0], k = s.match(/([\d,.]+)\s*元?\s*以上不新建倉/); x.no = k ? fzN(k[1]) : null; x.main = /以此為主/.test(z.slice(x.at, v[i+1] ? v[i+1].at : z.length)) });
+  const q = v.find(x => x.no); if(q) for(const x of v) if(!x.no){ x.no = x.b[0]*q.no/q.b[0]; x.est = true }
+  return {v:v.some(x => x.main) ? v.filter(x => x.main) : v};
+}
+function fzParse(md, r){                 // 摘要.md：研究日期、基準價、期望值、EPS、ROIC、停損條件
+  const g = (re, i = 1) => (md.match(re)||[])[i], z = fzZone(r.zone), eps = [g(/N\+1[^（\n]{0,4}（2027E\s*(-?[\d.,]+)\s*元/), g(/N\+2[^（\n]{0,4}（2028E\s*(-?[\d.,]+)\s*元/)].map(fzN), e2 = md.match(/2027E\s*(?:EPS\s*)?(-?[\d.,]+)(?:\s*元)?(?:（[^）\n]*）)?(?:\s*元)?\s*[／、]\s*2028E\s*(-?[\d.,]+)/);
+  const E = eps[0]!=null&&eps[1]!=null ? eps : e2 ? [fzN(e2[1]), fzN(e2[2])] : [null,null], ex = md.match(/^\|[^|\n]*期望值[^|\n]*\|\s*約?\s*([\d,.]+)\s*元/m)||md.match(/期望值[^\d\n]{0,12}([\d,.]+)\s*元/);
+  const z2 = z.v.find(x => x.est && x.n==='2028E'), n2 = z2 && fzN(g(/^- 價值區間[^\n]*?(?:N\+2|2028E 版)[^\n]*?([\d,.]+)\s*元?\s*以上不新建倉/m)); if(n2>z2?.b[0]){ z2.no = n2; z2.est = false }
+  const L = md.split(/^## 更新紀錄/m)[1]||'', ds = [...L.matchAll(/^- (\d{4}-\d{2}-\d{2})/gm)].map(x => x[1]).sort();
+  return {name:r.name, type:(g(/^類型：([^\n]+)/m)||r.type||'').replace(/（深入版）/g,''), date:ds.at(-1)||r.date, base:fzN(g(/股價基準\s*([\d,.]+)\s*元/)||g(/股價：\s*([\d,.]+)/)), one:(g(/\*\*一句話\*\*[：:]\s*([^\n]+)/)||'').replace(/\*\*/g,''),
+    exp:ex ? fzN(ex[1]) : null, eps:E, roic:/失真/.test(r.roic||'') ? null : fzN(((r.roic||'').match(/中位數\s*(-?[\d.]+)%/)||[])[1]), stop:(g(/^停損條件[^：\n]*：([^\n]+)/m)||'').trim(), next:(g(/^下次檢查：([^\n]+)/m)||'').trim(), zone:z};
+}
+async function fzLoad(c){                // 回傳 null＝沒有連結；{none}＝沒有報告；{err}＝讀取失敗
+  if(!c || !store.get('gh','')) return null; await ghSync(); if(!fzIdx) return {err:ghErr||'研究報告讀取失敗'}; const r = fzIdx[c]; if(!r || !r.dir) return {none:true};
+  try{ return fzDoc[c] = fzDoc[c] || fzParse(await ghGet(`companies/${r.dir}/摘要.md`), r) }catch(e){ return {err:e.message} }
+}
+/* ---------- 基本面、估值與綜合評估 ---------- */
+function fzJudge(d, c){                  // 簡化規則：ROIC 15%／8%、EPS 變化 +10%／-5%；估值用報告的建倉區間
+  const [a,b] = d.eps, gr = a>0&&b!=null ? (b/a-1)*100 : null, why = []; let n = 0, k = 0;
+  if(d.roic!=null){ k++; n += d.roic>=15 ? 1 : d.roic<8 ? -1 : 0; why.push(`5 年 ROIC 中位數 ${d.roic}%（${d.roic>=15?'高':d.roic<8?'偏低':'普通'}）`) }
+  if(gr!=null){ k++; n += gr>=10 ? 1 : gr<=-5 ? -1 : 0; why.push(`自估 EPS 2027E ${a} 元、2028E ${b} 元（${Math.abs(gr)<.5?'持平':(gr>0?'成長':'衰退')+' '+Math.abs(gr).toFixed(0)+'%'}）`) } else if(a!=null&&b!=null){ k++; n += b>0 ? 0 : -1; why.push(`自估 EPS 2027E ${a} 元、2028E ${b} 元`) }
+  const trap = /陷阱/.test(d.type); if(trap) why.push('報告列為價值陷阱候選'); if(gr>=10 && /循環/.test(d.type)) why.push('循環股的 EPS 成長可能只是景氣好，不代表體質變好');
+  const f = trap ? -1 : !k ? null : d.roic==null ? Math.min(0, Math.sign(n)) : Math.sign(n); if(k && d.roic==null) why.push('ROIC 無法比較，最高只評為普通');
+  const V = d.zone.v; let v = null, vt = '報告沒有設定價值區間'; const F = V.map(x => x.b[0]), N = V.map(x => x.no).filter(Boolean);
+  if(V.length){ const hi = Math.max(...F), lo = Math.min(...F), nh = N.length ? Math.max(...N) : null, nl = N.length ? Math.min(...N) : null;
+    if(c<=hi){ v = 1; vt = c<=lo ? '已低於第一批建倉價' : '低於其中一版的第一批建倉價' } else if(nh && c>=nh){ v = -1; vt = '高於不新建倉價' } else { v = 0; vt = nl && c>=nl ? '接近不新建倉價，偏貴' : `比第一批高 ${((c/hi-1)*100).toFixed(0)}%，還沒到便宜的價位` } }
+  const up = d.exp ? (d.exp/c-1)*100 : null, mv = d.base ? (c/d.base-1)*100 : null, age = Math.round((Date.now()+288e5-Date.parse(d.date))/864e5), old = [mv!=null&&Math.abs(mv)>=15&&`股價比報告基準價${mv>0?'漲':'跌'}了 ${Math.abs(mv).toFixed(0)}%`, age>90&&`報告已 ${age} 天沒更新`].filter(Boolean).join('，');
+  return {f, why, v, vt, up, old, hi:F.length?Math.max(...F):null};
+}
+const FZF = {1:['▲','穩健','y'],0:['–','普通','m'],[-1]:['▼','偏弱','n']}, FZV = {1:['▲','便宜','y'],0:['–','合理','m'],[-1]:['▼','偏貴','n']}, FZQ = ['?','無法判斷','m'];
+function fzMix(R, J){                    // 風險先看技術面，估值只決定要不要留、要不要買回、能不能加
+  const {v, f} = J, ok = v===1 && f!=null && f>=0, bad = v===-1 || f===-1, no = [v===-1&&'估值', f===-1&&'基本面'].filter(Boolean).join('和'), g = R.g, zt = `${S0(g.z.lo)}～${S0(g.z.hi)}`; let h, s, t = 'm', T;
+  if(R.h){ T = {停損:['▼','停損','n'],減碼:['▼','減碼','n'],注意:['–','注意','m'],正常:['▲','正常','y']}[R.lv];
+    if(R.lv==='停損') [h,s,t] = ['依停損出場', ok ? '估值便宜是之後買回的理由，不是現在不賣的理由。三條長線都站回後，再評估買回。' : '技術面已破停損，估值也沒有便宜到值得等待。', 'n'];
+    else if(R.lv==='減碼') [h,s,t] = ok ? ['先減一半，剩下的可以續抱', '技術面轉弱，但估值便宜、基本面沒有偏弱，所以是減碼，不必清倉。三條長線都站回才買回，中間不要攤平。', 'n'] : bad ? ['減碼優先，反彈也偏向賣出', `技術面轉弱，${no}也不支持。先賣一半，剩下的等反彈到壓力區再檢討要不要續抱。`, 'n'] : ['先減一半', '估值沒有便宜到可以抵銷技術面轉弱。先賣一半，三條長線都站回再考慮買回。', 'n'];
+    else if(R.lv==='注意') [h,s] = ok ? ['續抱，先不加碼', '估值便宜、基本面沒有偏弱，值得續抱。等技術面恢復正常再加碼。'] : bad ? ['續抱，但反彈先收一些', `技術面出現警訊，${no}也不支持。漲到壓力區可以先降低比重。`] : ['續抱觀望', '技術面有警訊，估值也沒有明顯便宜，先不動作。'];
+    else if(v===-1) [h,s,t] = ['續抱，不要加碼', '技術面還強，但股價已高於報告的不新建倉價。用停損停利價保護獲利，不再投入新資金。', 'y'];
+    else if(f===-1) [h,s,t] = ['續抱，不要加碼', '技術面還強，但基本面偏弱，不適合放大部位。', 'y'];
+    else if(R.canAdd) [h,s,t] = ok ? ['可以加碼，三面都支持', '趨勢往上、估值便宜、基本面沒有偏弱。加碼仍要控制在部位上限內。', 'y'] : ['可以小量加碼', '技術面支持，估值合理但不便宜，所以只適合小量。', 'y'];
+    else [h,s,t] = [ok ? '續抱，等拉回再加' : '續抱觀望', ok ? '估值便宜，但現在的位置不適合加碼。' : '技術面正常，估值沒有明顯便宜，不急著加碼。', 'y'];
+    if(R.over) s += '部位已高於 15%，估值再便宜也不要再加。';
+  } else { T = {long:['▲','偏多','y'],short:['▼','偏空','n'],range:['–','區間','m'],wait:['–','觀望','m']}[g.k];
+    if(g.k==='long') [h,s,t] = ok ? [R.thin?'值得觀察，等更好的價位':'優先觀察，可以分批買', `趨勢往上，估值也便宜。${R.thin?'現在的風險報酬比偏低，等拉回再買。':`在 ${zt} 分批買，部位照下方上限。`}`, 'y'] : bad ? ['只適合短線，不適合長抱', `趨勢往上，但${no}不支持中長線建倉。要做就小量，嚴守停損。`] : ['可以做波段，部位小一點', '趨勢往上，估值合理但不便宜，安全邊際不夠大。', 'y'];
+    else if(g.k==='short') [h,s,t] = ok ? ['便宜但還在跌，先列觀察', '估值已經便宜，但趨勢往下，太早買可能要等很久。等週線站回、技術面轉強再買第一批。', 'm'] : ['先避開', bad ? `趨勢往下，${no}也不支持。` : '趨勢往下，估值也沒有便宜到值得逆勢買。', 'n'];
+    else [h,s] = ok ? ['估值便宜，等技術面轉強', `可以列入觀察。想先卡位，只在 ${zt} 小量試單。`] : bad ? ['觀望', `技術面沒有方向，${no}也不支持。`] : ['先觀望', '技術面沒有方向，估值也沒有明顯便宜。'];
+    if(J.hi && g.k!=='short' && g.z.lo>J.hi) s += `注意：技術面的建倉區高於報告第一批 ${S0(J.hi)}，中長線部位要等更低的價位。`;
+  }
+  if(v==null) s += '報告沒有設定價值區間，所以這裡沒有算進估值。';
+  return {h, s, t, p:[['技術面',T], ['基本面',FZF[f]||FZQ], ['估值',FZV[v]||FZQ]]};
+}
+let fzCur = null;                        // {c, d}：目前這檔的報告
+function fzSteps(R, add, ln){
+  const d = fzCur && fzCur.c===code(sym) ? fzCur.d : null; if(!d) return void(R.fzn = '還沒連結研究報告。在右側「我的持股」按「連結部位控管與研究報告」，就會加入基本面和估值。'); if(d.none) return void(R.fzn = '研究看板還沒有這檔的報告，所以只用技術面和籌碼面判斷。'); if(d.err) return void(R.fzn = `研究報告讀取失敗，這次只用技術面判斷：${d.err}。`);
+  const J = R.fz = fzJudge(d, R.c); R.fd = d; const V = d.zone.v;
+  add('fund','基本面：公司賺錢能力', FZF[J.f]||FZQ, 250, '看兩件事：ROIC（投入的本錢能賺多少）和未來兩年的 EPS 是成長還是衰退。報告列為價值陷阱候選的，一律算偏弱。', `${d.one?d.one:''}${J.why.length?`\n${J.why.join('；')}。`:''}\n類型：${d.type||'未註明'}。`, `${d.stop?`報告寫的停損條件，要自己核對有沒有發生：${d.stop}${/。$/.test(d.stop)?'':'。'}`:''}${d.next?`\n下次檢查：${d.next}。`:''}`.trim()||'報告沒有寫停損條件。');
+  add('val','估值：現在貴不貴', FZV[J.v]||FZQ, 250, '用報告的建倉區間判斷。低於第一批算便宜，高於不新建倉價算偏貴，中間算合理。期望值是報告三種情境的加權價格。', `現價 ${S0(R.c)}，${J.vt}。${V.map(x => `${x.n} 版：分批 ${x.b.map(S0).join('／')}，${x.no?`${S0(x.no)} 以上不新建倉${x.est?'（推算）':''}`:'沒有不新建倉價'}`).join('；')}${V.length?'。':''}${d.exp?`期望值 ${S0(d.exp)}，比現價${J.up>=0?'高':'低'} ${Math.abs(J.up).toFixed(0)}%。`:''}`, `報告更新日 ${d.date}${d.base?`，基準價 ${S0(d.base)}`:''}。${J.old?`${J.old}，估值要重新確認。`:''}估值是自估數字，不是保證。`,
+    [...V.flatMap(x => [ln(x.b[0], `${x.n} 第一批`, TAC.dn), x.no&&ln(x.no, `${x.n} 不新建倉`, TAC.up)]), d.exp&&ln(d.exp,'期望值',TAC.tg)]);
+}
 function parseHold(text){                // 接受 GitHub 持股表（Markdown 或複製的表格）、CSV；沒有標題時依序為 代號、股數、均價、停損
   let H = null; const out = {}; const N = x => { const v = parseFloat(String(x??'').replace(/[,+%\s元股]/g,'')); return isFinite(v)&&v>0 ? v : null };
   for(const l of text.replace(/^\uFEFF/,'').split(/\r?\n/)){ if(!l.trim()) continue; const c = (l.trim().startsWith('|') ? l.trim().replace(/^\||\|$/g,'').split('|') : l.includes('\t') ? l.split('\t') : l.includes(',') ? cells(l,',') : l.trim().split(/\s+/)).map(x => x.trim());
@@ -1218,9 +1309,21 @@ function parseHold(text){                // 接受 GitHub 持股表（Markdown �
   return out;
 }
 const holdSave = (list, cap) => { const o = {list, cap:cap||null, at:ymd(twNow())}; if(!store.set('hold', o)) return $('herr').textContent = '瀏覽器空間不足，沒有存下來。'; holdUi(); if(dv && dv.kind==='ta' && dv.R.P){ dvCalc(); dvStep(0) } };
-function holdUi(){ const o = holdAll(), k = Object.keys(o.list), h = holdOf(sym); $('holdinfo').textContent = k.length ? `${k.length} 檔，${o.at} 輸入。${h?`這檔 ${lot(h.sh)}，均價 ${fmt(h.cost)}。`:'目前這檔不在持股內。'}` : '還沒有輸入持股。輸入後，「盤勢解讀」會把成本和部位算進去。'; $('h-sh').value = h?.sh??''; $('h-cost').value = h?.cost??''; $('h-sl').value = h?.sl??''; $('h-cap').value = o.cap??''; $('h-cur').textContent = code(sym) ? `目前這檔：${sym}` : '請先切換到股票，才能單獨修改'; $('hclear').hidden = !k.length }
+function holdUi(){
+  const o = holdAll(), mv = c => o.list[c].sh*(o.list[c].px||o.list[c].cost), k = Object.keys(o.list).sort((a,b) => mv(b)-mv(a)), h = holdOf(sym), on = !!store.get('gh','');
+  $('holdinfo').textContent = (k.length ? `${k.length} 檔，${o.src?`部位控管 ${o.asof} 更新，自動同步`:`${o.at} 手動輸入`}。${h?`這檔 ${lot(h.sh)}，均價 ${fmt(h.cost)}。`:'目前這檔不在持股內。'}` : on ? '目前沒有持股。' : '還沒有持股。連結後會自動同步，不用自己輸入。') + (on&&ghErr ? ` 同步失敗：${ghErr}。${k.length?'先沿用上次的持股。':''}` : '');
+  $('holdlist').replaceChildren(...k.map(c => { const b = el('button', {type:'button', textContent:`${c} ${o.list[c].n||''}`.trim(), onclick:() => openCode(c, 5, o.list[c].n)}); b.setAttribute('aria-pressed', c===code(sym)); return b }));
+  $('ghb').textContent = on ? '連結設定' : '連結部位控管與研究報告'; $('ghnow').hidden = !on; $('holdb').textContent = on ? '填總資金' : '手動輸入持股';
+  for(const e of document.querySelectorAll('#dhold .man')) e.hidden = on; $('h-sh').value = h?.sh??''; $('h-cost').value = h?.cost??''; $('h-sl').value = h?.sl??''; $('h-cap').value = o.cap??''; $('h-cur').textContent = code(sym) ? `目前這檔：${sym}` : '請先切換到股票，才能單獨修改'; $('hclear').hidden = on || !k.length;
+}
+$('ghb').onclick = () => { $('gerr').textContent = ''; $('gkey').value = ''; $('gdel').hidden = !store.get('gh',''); $('dgh').showModal() };
+$('ghnow').onclick = async () => { const b = $('ghnow'); b.disabled = true; b.textContent = '同步中'; await ghSync(true); b.disabled = false; b.textContent = '立即同步'; hint(ghErr ? '同步失敗：'+ghErr : '已同步持股與研究報告') };
+$('fgh').onsubmit = async e => { e.preventDefault(); const k = $('gkey').value.trim(), er = $('gerr'), go = $('ggo'); if(!/^(github_pat_|ghp_)\w{20,}$/.test(k)) return er.textContent = '請貼上 github_pat_ 開頭的金鑰。';
+  go.disabled = true; er.textContent = '測試中。'; try{ ghHold(await ghGet(GHF.hold, k)); if(!store.set('gh', k)) throw Error('瀏覽器空間不足，無法儲存'); $('gkey').value = ''; await ghSync(true); if(ghErr) throw Error(ghErr); $('dgh').close(); hint(`已連結，同步 ${Object.keys(holdAll().list).length} 檔持股、${Object.keys(fzIdx).length} 檔研究報告`) }catch(x){ er.textContent = x.message } finally { go.disabled = false } };
+$('gdel').onclick = () => { store.del('gh'); if(holdAll().src) store.del('hold'); fzIdx = null; fzCur = null; ghAt = 0; ghErr = ''; for(const k in fzDoc) delete fzDoc[k]; $('dgh').close(); if(dv && dv.kind==='ta') dvClose(); holdUi(); hint('已中斷連結，並清除這個瀏覽器的持股') };
+addEventListener('visibilitychange', () => { if(!document.hidden) ghSync() });
 $('holdb').onclick = () => { $('herr').textContent = ''; holdUi(); $('dhold').showModal() };
-$('fhold').onsubmit = async e => { e.preventDefault(); const f = $('h-file').files[0], t = f ? await readFile(f) : $('h-paste').value, cap = +$('h-cap').value||null; let list = holdAll().list;
+$('fhold').onsubmit = async e => { e.preventDefault(); if(store.get('gh','')){ store.set('hold', {...holdAll(), cap:+$('h-cap').value||null}); holdUi(); $('dhold').close(); return hint('總資金已存在這個瀏覽器') } const f = $('h-file').files[0], t = f ? await readFile(f) : $('h-paste').value, cap = +$('h-cap').value||null; let list = holdAll().list;
   if(t.trim()){ const n = parseHold(t); if(!Object.keys(n).length) return $('herr').textContent = '找不到持股。需要代號、股數、均價三欄。'; list = n }
   else if(code(sym)){ const sh = +$('h-sh').value, cost = +$('h-cost').value; list = {...list}; if(sh>0 && cost>0) list[code(sym)] = {...list[code(sym)], n:sym.replace(/^\S+\s*/,''), sh, cost, sl:+$('h-sl').value||null}; else if(!sh){ if(!list[code(sym)] && cap===(holdAll().cap??null)) return $('herr').textContent = '還沒輸入內容。請選檔案、貼上表格，或填股數和均價。'; delete list[code(sym)] } else return $('herr').textContent = '請填股數和均價。' }
   $('h-file').value = ''; $('h-paste').value = ''; holdSave(list, cap); $('dhold').close(); hint(`持股已存在這個瀏覽器，共 ${Object.keys(list).length} 檔`) };
@@ -1333,25 +1436,34 @@ async function pollQuotes(){
 }
 setInterval(pollQuotes, 3000); setInterval(() => ready && loadChips(sym), 600e3);
 async function boot(){
+  ghSync();
   drawLog(); const nb = $('noti'), pn = () => { nb.hidden = !window.Notification || Notification.permission!=='default' }; pn(); nb.onclick = async () => { beepReady(); await Notification.requestPermission(); pn() };
   try{ hasKey = (await api('status')).key }catch(e){ return live(e.message) }
   ready = true; if(hasKey) await history(sym); pollQuotes();
 }
 addEventListener('pointerdown', beepReady, {once:true});
 $('refresh').onclick = async () => { live('更新中'); due[sym] = 0; if(hasKey) await history(sym); pollQuotes() };
-$('addb').onclick = () => { $('aerr').textContent = ''; $('dadd').showModal(); $('code').select() };
+$('addb').onclick = () => { $('aerr').textContent = ''; $('code').value = $('cname').value = ''; $('nsug').hidden = true; nameList(); $('dadd').showModal(); $('code').focus() };
 $('keyb').hidden = hosted;            // 富果金鑰只給電腦版用，不放在公開網址的瀏覽器儲存空間
 $('keyb').onclick = () => { $('kerr').textContent = ''; $('akey').value = ''; $('keydel').hidden = !hasKey; $('dkey').showModal() };
 for(const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
+let names = null; const NK = x => x.replace(/臺/g,'台').replace(/\s/g,'').toUpperCase();
+const nameList = () => names ??= fetch('stocks-tw.json').then(r => r.ok ? r.json() : Promise.reject()).then(a => a.map(([c,n]) => [c,n,NK(n)]).sort((a,b) => /^00/.test(a[0])-/^00/.test(b[0]))).catch(() => { names = null; return [] });
+async function nameAuto(from){           // 代號和名稱互相帶入；名稱只打一部分時列出選項
+  const A = await nameList(), c = $('code'), n = $('cname'), q = NK((from==='c'?c:n).value), set = r => { c.value = r[0]; n.value = r[1]; $('nsug').hidden = true };
+  let L = []; if(from==='c'){ const x = A.find(r => r[0]===q); n.value = x ? x[1] : ''; L = q && !x ? A.filter(r => r[0].startsWith(q)) : [] } else { const x = A.find(r => r[2]===q); c.value = x ? x[0] : ''; L = q ? A.filter(r => r[2].startsWith(q)).concat(A.filter(r => r[2].indexOf(q)>0)).filter(r => r!==x) : []; if(!x && L.length===1) c.value = L[0][0] }
+  $('nsug').replaceChildren(...L.slice(0,8).map(r => el('li', {}, el('button', {type:'button', textContent:`${r[0]} ${r[1]}`, onclick:() => { set(r); $('addgo').focus() }})))); $('nsug').hidden = !L.length; $('aerr').textContent = '';
+}
+$('code').oninput = () => nameAuto('c'); $('cname').oninput = e => { if(!e.isComposing) nameAuto('n') }; $('cname').addEventListener('compositionend', () => nameAuto('n'));
+async function addCode(c, years, n){     // 下載日線並開啟，回傳根數
+  const rows = await candles(c, ymd(new Date(Date.now()-years*365*864e5))); if(!rows.length) throw Error('查不到這個代號的日線資料。');
+  const nm = n || ((await nameList()).find(r => r[0]===c)||[])[1] || await nameOf(c).catch(() => ''), s = syms().find(x => code(x)===c) || (c+' '+nm).trim(); if(!syms().includes(s)) store.set('syms', [...syms(), s]);
+  merge(s, rows); if(!store.get('bars:'+s)) throw Error('瀏覽器空間不足，請先移除其他商品。'); load(s); return rows.length;
+}
+async function openCode(c, years, n){ const s = syms().find(x => code(x)===c); if(s) return load(s); hint(`正在下載 ${c} ${n||''}`); try{ hint(`已下載 ${await addCode(c, years, n)} 根日線`) }catch(e){ hint(e.message) } }
 $('fadd').onsubmit = async e => {
-  e.preventDefault(); const c = $('code').value.trim().toUpperCase(), er = $('aerr'), go = $('addgo'); if(!/^\d{4,6}[A-Z]?$/.test(c)) return er.textContent = '請輸入股票代號，例如 2330 或 00878。';
-  go.disabled = true; er.textContent = '下載中，請稍候。';
-  try{
-        const rows = await candles(c, ymd(new Date(Date.now()-$('years').value*365*864e5))); if(!rows.length){ er.textContent = '查不到這個代號的日線資料。'; return }
-    const nm = await nameOf(c).catch(() => '');
-    const s = syms().find(x => code(x)===c) || (c+' '+nm).trim(); if(!syms().includes(s)) store.set('syms', [...syms(), s]);
-    merge(s, rows); if(!store.get('bars:'+s)) throw Error('瀏覽器空間不足，請先移除其他商品。'); $('dadd').close(); load(s); hint(`已下載 ${rows.length} 根日線`);
-  }catch(x){ er.textContent = x.message }finally{ go.disabled = false }
+  e.preventDefault(); const c = $('code').value.trim().toUpperCase(), er = $('aerr'), go = $('addgo'); if(!/^\d{4,6}[A-Z]?$/.test(c)) return er.textContent = $('cname').value.trim() ? $('nsug').hidden ? '找不到這個名稱，請改用代號。' : '有好幾檔符合，請從清單選一檔。' : '請輸入股票代號或名稱，例如 2330 或台積電。';
+  go.disabled = true; er.textContent = '下載中，請稍候。'; try{ const k = await addCode(c, +$('years').value); $('dadd').close(); hint(`已下載 ${k} 根日線`) }catch(x){ er.textContent = x.message }finally{ go.disabled = false }
 };
 $('fkey').onsubmit = async e => {
   e.preventDefault(); const k = $('akey').value.trim(); if(!k) return $('kerr').textContent = '請貼上金鑰。';

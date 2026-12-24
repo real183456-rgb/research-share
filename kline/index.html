@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self'; connect-src 'self' https://api.finmindtrade.com https://api.github.com">
 <title>K線畫圖台</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -108,7 +109,7 @@ dialog select{display:block;width:100%;margin-top:4px;background:var(--bg)}
 <aside id="panel" hidden>
   <section><h2>行情與到價提醒</h2><p id="live">連線中</p><p>選取一條線，按「到價提醒」就會盯價，觸發一次後自動關閉。盯價時請保持此頁開啟。</p>
     <div class="row"><button id="refresh">立即更新</button><button id="keyb">行情金鑰</button><button id="noti">開啟桌面通知</button></div><ul id="alog"></ul></section>
-  <section><h2>我的持股</h2><p id="holdinfo"></p><div class="row"><button id="holdb">輸入或更新持股</button></div></section>
+  <section><h2>我的持股</h2><p id="holdinfo"></p><div class="row" id="holdlist"></div><div class="row" style="margin-top:8px"><button id="ghnow" hidden>立即同步</button><button id="ghb">連結部位控管與研究報告</button><button id="holdb">手動輸入持股</button></div></section>
   <section><h2>自動畫線</h2><p>依目前畫面看得到的 K 棒計算；再按一次會換掉同類的舊線。</p>
     <div class="row"><button data-auto="sr">支撐壓力</button><button data-auto="tl">趨勢線</button><button data-auto="fib">波段斐波那契</button><button data-auto="clear">清除自動線</button></div></section>
   <section><h2>畫線清單</h2><p id="empty">還沒有畫線。</p><ul id="list"></ul>
@@ -133,6 +134,7 @@ dialog select{display:block;width:100%;margin-top:4px;background:var(--bg)}
 #dv .hd{display:inline-block}#dv h3.y{color:var(--up)}#dv h3.n{color:var(--down)}.pl{display:inline-block;padding:1px 8px;border-radius:20px;font-size:14px;font-weight:600;background:var(--panel);white-space:nowrap}.pl.y{color:var(--up);background:color-mix(in srgb,var(--up) 12%,transparent)}.pl.n{color:var(--down);background:color-mix(in srgb,var(--down) 13%,transparent)}
 .tt{width:100%;border-collapse:collapse;margin:8px 0;font-size:14px}.tt th{font-weight:500;text-align:left;color:var(--mute);padding:5px 4px 5px 0;white-space:nowrap}.tt td{padding:4px 0}.tt tr+tr{border-top:1px solid var(--rule)}.kv td{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
 .ps{display:grid;grid-template-columns:auto auto auto;gap:4px 12px;background:var(--panel);border-radius:8px;padding:8px 12px;margin:8px 0}.ps small{display:block;font-size:13px;color:var(--mute)}.ps b{font-size:14px;font-variant-numeric:tabular-nums}.ps b.y{color:var(--up)}.ps b.n{color:var(--down)}
+.mx{grid-template-columns:1fr 1fr 1fr}#dgh ol{padding-left:22px;margin:0 0 14px;font-size:15px}#dgh li{margin:6px 0}#dgh a{color:var(--acc)}#nsug{list-style:none;margin:-6px 0 12px;padding:4px;border:1px solid var(--rule);border-radius:8px}#nsug button{width:100%;text-align:left;border:0;background:none;padding:8px}#nsug button:hover,#nsug button:focus-visible{background:var(--panel)}#dvb p{white-space:pre-line}[hidden]{display:none!important}
 .ac{border-left:3px solid var(--rule);padding-left:10px;margin:8px 0}.ac>div{display:flex;gap:8px;align-items:center}#dv .ac p{color:var(--ink);font-size:14px;margin:2px 0 0}
 .ld{list-style:none;margin:4px 0 10px;padding:0;font-size:14px;font-variant-numeric:tabular-nums}.ld li{display:grid;grid-template-columns:12px 1fr auto 66px;gap:8px;align-items:center;padding:3px 4px}.ld i{width:10px;height:10px;border-radius:3px}.ld small{text-align:right;color:var(--mute);font-size:13px}.ld .on{background:var(--panel);border-radius:5px}
 </style>
@@ -166,15 +168,19 @@ dialog select{display:block;width:100%;margin-top:4px;background:var(--bg)}
   <div class="row"><button class="pri">匯入</button><button type="button" id="cancel">取消</button><button type="button" id="delsym" style="margin-left:auto">移除目前商品</button></div>
 </form></dialog>
 <dialog id="dadd" aria-labelledby="at"><form id="fadd"><h2 id="at">新增股票</h2><p>上市、上櫃股票與 ETF 都可以，會自動下載日線並持續更新，不需要金鑰。</p>
-  <label>股票代號<input id="code" placeholder="例如 2330" autocomplete="off" maxlength="8"></label>
+  <div class="vpset" style="grid-template-columns:1fr 1fr"><label>股票代號<input id="code" placeholder="例如 2330" autocomplete="off" maxlength="8"></label><label>股票名稱<input id="cname" placeholder="例如 台積電" autocomplete="off" maxlength="20"></label></div><ul id="nsug" hidden></ul>
   <label>下載期間<select id="years"><option value="1">1 年</option><option value="3">3 年</option><option value="5" selected>5 年</option><option value="10">10 年</option></select></label>
   <div class="err" id="aerr" role="alert"></div><div class="row"><button class="pri" id="addgo">下載並開啟</button><button type="button" data-close>取消</button></div></form></dialog>
-<dialog id="dhold" aria-labelledby="ht"><form id="fhold"><h2 id="ht">我的持股</h2><p>只存在這個瀏覽器，不會上傳，也不會放進公開網址。重新匯入會取代整份持股。</p>
-  <label>匯入持股檔<input type="file" id="h-file" accept=".md,.csv,.txt"></label>
+<dialog id="dhold" aria-labelledby="ht"><form id="fhold"><h2 id="ht">我的持股</h2><p>只存在這個瀏覽器，不會上傳，也不會放進公開網址。<span class="man">重新匯入會取代整份持股。</span></p>
+  <div class="man"><label>匯入持股檔<input type="file" id="h-file" accept=".md,.csv,.txt"></label>
   <label>或貼上持股表<textarea id="h-paste" placeholder="代號,股數,均價,停損&#10;2330,1000,2000,1900"></textarea></label>
-  <h3 id="h-cur" style="font-size:15px;margin:4px 0 6px"></h3><div class="vpset" style="grid-template-columns:1fr 1fr 1fr"><label>股數<input id="h-sh" type="number" min="0" step="any"></label><label>均價<input id="h-cost" type="number" min="0" step="any"></label><label>停損價（選填）<input id="h-sl" type="number" min="0" step="any"></label></div>
+  <h3 id="h-cur" style="font-size:15px;margin:4px 0 6px"></h3><div class="vpset" style="grid-template-columns:1fr 1fr 1fr"><label>股數<input id="h-sh" type="number" min="0" step="any"></label><label>均價<input id="h-cost" type="number" min="0" step="any"></label><label>停損價（選填）<input id="h-sl" type="number" min="0" step="any"></label></div></div>
   <label>總資金，含現金（選填，用來算 15% 上限與可買張數）<input id="h-cap" type="number" min="0" step="any"></label>
   <div class="err" id="herr" role="alert"></div><div class="row"><button class="pri">儲存</button><button type="button" data-close>取消</button><button type="button" id="hclear" style="margin-left:auto">清除全部持股</button></div></form></dialog>
+<dialog id="dgh" aria-labelledby="gt"><form id="fgh"><h2 id="gt">連結部位控管與研究報告</h2><p>建立一把只能讀取的 GitHub 金鑰，之後持股和研究報告會自動更新。每台裝置只要做一次。</p>
+  <ol><li>開啟 <a href="https://github.com/settings/personal-access-tokens/new?name=kline-desk&target_name=real183456-rgb&expires_in=366&contents=read" target="_blank" rel="noopener noreferrer">GitHub 建立金鑰頁</a>，權限已預先填成唯讀。</li><li>在「Repository access」選「Only select repositories」，再選 <b>investment-research</b>。</li><li>按最下面的「Generate token」，複製金鑰貼到這裡。</li></ol>
+  <label>GitHub 金鑰<input id="gkey" type="password" autocomplete="off" placeholder="github_pat_"></label><p>金鑰只存在這個瀏覽器，只會送到 GitHub。請不要在公用電腦使用。</p>
+  <div class="err" id="gerr" role="alert"></div><div class="row"><button class="pri" id="ggo">連結</button><button type="button" data-close>取消</button><button type="button" id="gdel" style="margin-left:auto">中斷連結</button></div></form></dialog>
 <dialog id="dkey" aria-labelledby="kt"><form id="fkey"><h2 id="kt">富果行情 API 金鑰（選用）</h2><p>想要盤中報價與盤中到價提醒才需要。到 <a href="https://developer.fugle.tw/docs/key" target="_blank" rel="noopener" style="color:var(--acc)">富果開發者網站</a> 登入後新增「行情 API」金鑰，再貼到這裡。金鑰以 Windows 加密存在這台電腦，只會送到富果。</p>
   <label>API 金鑰<input id="akey" type="password" autocomplete="off"></label>
   <div class="err" id="kerr" role="alert"></div><div class="row"><button class="pri">儲存並測試</button><button type="button" data-close>取消</button><button type="button" id="keydel" style="margin-left:auto">移除金鑰</button></div></form></dialog>
