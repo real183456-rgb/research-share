@@ -148,6 +148,7 @@ dialog select{display:block;width:100%;margin-top:4px;background:var(--bg)}
 #asklog .q{align-self:flex-end;max-width:85%;background:var(--acc);color:var(--onacc);border-radius:10px;padding:7px 11px;white-space:pre-line;overflow-wrap:anywhere}#asklog .a{background:var(--panel);border-radius:10px;padding:9px 12px}#asklog small{display:block;margin-top:6px;font-size:13px;color:var(--mute)}#asklog a{color:var(--acc)}#asklog .bad p{color:var(--mute)}
 #askq{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#askq button{white-space:normal;text-align:left;font-size:14px;min-height:34px}#askf{margin-top:8px}#askf textarea{height:58px;resize:none}#askf .row{margin-top:6px;justify-content:space-between;align-items:center}#ask>.dvh{font-size:13px;margin:8px 0 0}
 /* 浮在圖上的兩個視窗：底色比圖表亮一階、邊框清楚，外加兩層陰影，和底下的 K 線分開 */
+.ps .pl{white-space:normal}
 #dv,#ask{--bg:light-dark(#fff,#1b1f2b);--panel:light-dark(#f1f1f5,#252a39);--rule:light-dark(#c6c6d0,#434a60);box-shadow:0 0 0 1px light-dark(#0000,#0009),0 6px 16px light-dark(#14110f29,#0009),0 22px 60px 6px light-dark(#14110f47,#000c),inset 0 1px 0 light-dark(#fff,#ffffff1f);scrollbar-width:thin}
 #dvb,#asklog{scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
 @media(max-width:700px){#ask{left:8px;bottom:8px;height:72vh;z-index:13}}
@@ -185,7 +186,7 @@ dialog select{display:block;width:100%;margin-top:4px;background:var(--bg)}
   <div id="err" role="alert"></div>
   <div class="row"><button class="pri">匯入</button><button type="button" id="cancel">取消</button><button type="button" id="delsym" style="margin-left:auto">移除目前商品</button></div>
 </form></dialog>
-<dialog id="dadd" aria-labelledby="at"><form id="fadd"><h2 id="at">新增股票</h2><p>上市、上櫃股票、ETF，以及加權指數（TAIEX）、台指期近（TXF）都可以，會自動下載日線並持續更新，不需要金鑰。</p>
+<dialog id="dadd" aria-labelledby="at"><form id="fadd"><h2 id="at">新增股票</h2><p>上市、上櫃股票、ETF，以及加權指數（TAIEX）、台指期近（TXF，日盤；TXFN，含夜盤）都可以，會自動下載日線並持續更新，不需要金鑰。</p>
   <div class="vpset" style="grid-template-columns:1fr 1fr"><label>股票代號<input id="code" placeholder="例如 2330" autocomplete="off" maxlength="8"></label><label>股票名稱<input id="cname" placeholder="例如 台積電" autocomplete="off" maxlength="20"></label></div><ul id="nsug" hidden></ul>
   <label>下載期間<select id="years"><option value="1">1 年</option><option value="3">3 年</option><option value="5" selected>5 年</option><option value="10">10 年</option></select></label>
   <div class="err" id="aerr" role="alert"></div><div class="row"><button class="pri" id="addgo">下載並開啟</button><button type="button" data-close>取消</button></div></form></dialog>
