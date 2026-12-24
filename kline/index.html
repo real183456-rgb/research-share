@@ -180,7 +180,7 @@ dialog select{display:block;width:100%;margin-top:4px;background:var(--bg)}
   <div id="err" role="alert"></div>
   <div class="row"><button class="pri">匯入</button><button type="button" id="cancel">取消</button><button type="button" id="delsym" style="margin-left:auto">移除目前商品</button></div>
 </form></dialog>
-<dialog id="dadd" aria-labelledby="at"><form id="fadd"><h2 id="at">新增股票</h2><p>上市、上櫃股票與 ETF 都可以，會自動下載日線並持續更新，不需要金鑰。</p>
+<dialog id="dadd" aria-labelledby="at"><form id="fadd"><h2 id="at">新增股票</h2><p>上市、上櫃股票、ETF，以及加權指數（TAIEX）、台指期近（TXF）都可以，會自動下載日線並持續更新，不需要金鑰。</p>
   <div class="vpset" style="grid-template-columns:1fr 1fr"><label>股票代號<input id="code" placeholder="例如 2330" autocomplete="off" maxlength="8"></label><label>股票名稱<input id="cname" placeholder="例如 台積電" autocomplete="off" maxlength="20"></label></div><ul id="nsug" hidden></ul>
   <label>下載期間<select id="years"><option value="1">1 年</option><option value="3">3 年</option><option value="5" selected>5 年</option><option value="10">10 年</option></select></label>
   <div class="err" id="aerr" role="alert"></div><div class="row"><button class="pri" id="addgo">下載並開啟</button><button type="button" data-close>取消</button></div></form></dialog>

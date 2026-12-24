@@ -215,7 +215,7 @@ function pvNow(){
   if(pvC.k!==k){ pvC = {k, v:pullLevels(bars, o)}; const l = pvC.v.lv, m = pvC.v.R.length; queueMicrotask(() => { $('pvinfo').textContent = l ? `由 ${m} 段計算：`+pvLines(l,true).map(x => `${x.n} ${x.s}`).join('，') : bars.some(b => b.v>0) ? '還找不到轉折低點，請縮短轉折長度或載入更長的資料。' : '這檔資料沒有成交量，無法計算。'; $('pvadd').disabled = !l }) }
   return pvC.v;
 }
-const tick = p => { if(!/^\d{4}/.test(sym)) return rp(p); const t = /^00/.test(sym) ? (p<50?.01:.05) : p<10?.01:p<50?.05:p<100?.1:p<500?.5:p<1000?1:5; return +(Math.round(p/t)*t).toFixed(2) };
+const tick = p => { if(/^(TAIEX|TXF)\b/.test(sym)) return Math.round(p); if(!/^\d{4}/.test(sym)) return rp(p); const t = /^00/.test(sym) ? (p<50?.01:.05) : p<10?.01:p<50?.05:p<100?.1:p<500?.5:p<1000?1:5; return +(Math.round(p/t)*t).toFixed(2) };
 const pvLines = (l, all) => { const o = pref.pv, f = (n,p,c,main) => ({n, p:tick(p), s:tick(p).toLocaleString('zh-TW'), c, main});
   return [...(all||o.ext ? [f('Hi VAH',l.hi,o.cVAH,1)] : []), ...(all||o.avg ? [f('Avg VAH',l.vah,o.cVAH), f('Avg POC',l.poc,o.cPOC,1), f('Avg VAL',l.val,o.cVAL)] : []), ...(all||o.ext ? [f('Lo VAL',l.lo,o.cVAL,1)] : [])] };
 function paintPV(ctx, W){
@@ -450,7 +450,8 @@ function changed(){
 }
 const persist = (s = sym, it = items, m = meta) => store.set('draw:'+s, {items:clean(it), ...m}) || status('瀏覽器空間不足，畫線沒有存到本機。');
 
-const code = s => (s.match(/^(\d{4,6}[A-Z]?)(?=\s|$)/)||[])[1], quoteAt = {}; let due = {}, ready = false;
+const IX = {TAIEX:'加權指數', TXF:'台指期近'}, isIx = s => !!IX[code(s)];    // 指數與期貨：沒有個股籌碼、報告與部位計算
+const code = s => (s.match(/^(\d{4,6}[A-Z]?|TAIEX|TXF)(?=\s|$)/)||[])[1], quoteAt = {}; let due = {}, ready = false;
 // 同一份程式兩種用法：localhost 走本機伺服器；放在網址上（hosted）時瀏覽器直接向 FinMind 查盤後資料，畫線只存瀏覽器
 const hosted = !['localhost','127.0.0.1'].includes(location.hostname);
 let db = null, dbState = 'wait', timer;
@@ -484,6 +485,7 @@ function syncSoon(){ clearTimeout(timer); timer = setTimeout(sync, 900) }
 const FM = {price:'TaiwanStockPrice', name:'TaiwanStockInfo', margin:'TaiwanStockMarginPurchaseShortSale', sbl:'TaiwanDailyShortSaleBalances', dt:'TaiwanStockDayTrading', inst:'TaiwanStockInstitutionalInvestorsBuySell', div:'TaiwanStockDividendResult'};
 function finmind(p){                  // 把本機伺服器的 fm/price、fm/name、fm/chip 路徑換成 FinMind 網址
   const u = new URL(p, 'http://x/'), g = k => u.searchParams.get(k), q = new URLSearchParams({dataset:FM[g('ds') || u.pathname.slice(4)], data_id:g('s')});
+  if(g('s')==='TXF'){ q.set('dataset','TaiwanFuturesDaily'); q.set('data_id','TX') }
   if(g('from')){ q.set('start_date', g('from')); q.set('end_date', g('to')) }
   return 'https://api.finmindtrade.com/api/v4/data?'+q;
 }
@@ -602,7 +604,7 @@ function demo(){
   return out;
 }
 const syms = () => store.get('syms', []);
-function fillSyms(){ $('sym').replaceChildren(...[...syms(), DEMO].map(s => el('option', {value:s, textContent:s}))); $('sym').value = sym }
+function fillSyms(){ $('sym').replaceChildren(...[...syms(), DEMO].map(s => el('option', {value:s, textContent:s})), ...Object.keys(IX).filter(c => !syms().some(s => code(s)===c)).map(c => el('option', {value:c, textContent:`${c} ${IX[c]}`}))); $('sym').value = sym }
 function agg(){
   const d = daily.length>2 ? daily.slice(1).map((b,i) => b.t-daily[i].t).sort((a,b) => a-b)[daily.length>>1] : DAY;
   intraday = d < DAY*.8; step = intraday ? d : DAY;
@@ -1126,14 +1128,14 @@ function taAnalyse(){
   /* 4 籌碼 */
   const cs = K.filter(k => k.s!=null).map(k => k.s), ct = cs.length ? cs.reduce((a,b) => a+b,0) : null, kw = k => k.net==null ? '沒有資料' : `${dvN(k.net)}（占成交量 ${Math.abs(k.r).toFixed(1)}%）`;
   add('chip','籌碼：誰在買賣', biasM(ct==null?null:Math.sign(ct),'偏買','偏賣','中性'), 60, '外資加投信的買賣超，占成交量 3% 以上才算有方向。融資增加而法人賣超，代表股票可能從法人轉到散戶手上。',
-    ct==null ? '還沒有法人資料。' : `外資加投信，近 5 天 ${kw(K[0])}；近 20 天 ${kw(K[1])}；近 60 天 ${kw(K[2])}。${K[1].mg==null?'':`融資近 20 天 ${pct(K[1].mg)}。`}`,
+    ct==null ? isIx(sym) ? '指數與期貨沒有個股籌碼，這一步不列入判斷。' : '還沒有法人資料。' : `外資加投信，近 5 天 ${kw(K[0])}；近 20 天 ${kw(K[1])}；近 60 天 ${kw(K[2])}。${K[1].mg==null?'':`融資近 20 天 ${pct(K[1].mg)}。`}`,
     ct==null ? '這一步沒有資料，不列入判斷。' : K[0].s>0&&K[2].s<0 ? '長期在賣，但最近 5 天轉買，籌碼有機會開始好轉。' : K[0].s<0&&K[2].s>0 ? '長期在買，但最近 5 天轉賣，要留意是否開始調節。' : ct>0 ? '法人整體站在買方。' : ct<0 ? '法人整體站在賣方，反彈的力道通常較弱。'+(K[1].mg>3?'融資同時增加，籌碼較不穩。':'') : '法人沒有明顯方向。');
   /* 5 型態 */
   const st = p => p.st>0 ? '已向上突破' : p.st<0 ? '已向下跌破' : p.chan ? '進行中' : '形成中', key = pat && pat.name+(pat.st ? (pat.dir>0?'突破':'跌破') : ''), pt = pat && TAP[key]; if(pat && !pat.chan && pat.st && pat.dir<0) pat.st = -1;
   R.pn = pat ? `${pat.name}（${st(pat)}）` : '沒有明確型態';
   add('pat','型態：'+(pat?pat.name:'沒有明確型態'), pat ? pat.st||pat.dir ? biasM(pat.dir) : ['–','等方向','m'] : ['–','無','m'], pat ? Math.min(230, Math.max(60, z-pat.i0+15)) : 120, '型態是用主要高低點連線判斷。還沒突破或跌破之前都只是「可能」，要等收盤過關鍵價才算數。',
     pat ? `${TAW[pat.name]}。目前${st(pat)}，${pat.chan ? `上緣約 ${S0(pat.hi)}、下緣約 ${S0(pat.lo)}，${pat.st?'':`股價在區間的 ${Math.round(Math.max(0,Math.min(1,pat.pos))*100)}% 高度，`}由 ${pat.touch} 個轉折點連成${pat.touch<=4?'，輪廓較弱':''}` : `關鍵價（${/杯|U/.test(pat.name)?'杯緣':'頸線'}）${S0(pat.key)}`}。${ps[1]?`另外也有一點像${ps[1].name}。`:''}` : '最近的高低點排不出常見的型態，不硬套。',
-    !pat ? '沒有型態時，改看趨勢和支撐壓力就好。' : (pat.st ? `${pat.tg?`理論上的等幅目標約 ${S0(pat.tg)}，但不一定會到。`:''}收盤又${pat.dir>0?'跌回':'站回'} ${S0(pat.key)}，這個訊號就要打折。` : pat.chan ? `收盤站上 ${S0(pat.hi)} 是向上突破，跌破 ${S0(pat.lo)} 是向下跌破。` : `收盤${pat.dir>0?'站上':'跌破'} ${S0(pat.key)} 才算完成；${pat.dir>0?'跌破':'站上'} ${S0(pat.bad)} 型態就失敗。`)+(pt ? `過去 5 年 250 檔出現 ${pt[0]} 次，之後 20 天平均比其他股票${pt[1]>=0?'多漲':'少漲'} ${Math.abs(pt[1])}%${pt[3]?'':'（差距不夠明顯，參考就好）'}。` : ''),
+    !pat ? '沒有型態時，改看趨勢和支撐壓力就好。' : (pat.st ? `${pat.tg?`理論上的等幅目標約 ${S0(pat.tg)}，但不一定會到。`:''}收盤又${pat.dir>0?'跌回':'站回'} ${S0(pat.key)}，這個訊號就要打折。` : pat.chan ? `收盤站上 ${S0(pat.hi)} 是向上突破，跌破 ${S0(pat.lo)} 是向下跌破。` : `收盤${pat.dir>0?'站上':'跌破'} ${S0(pat.key)} 才算完成；${pat.dir>0?'跌破':'站上'} ${S0(pat.bad)} 型態就失敗。`)+(pt && !isIx(sym) ? `過去 5 年 250 檔出現 ${pt[0]} 次，之後 20 天平均比其他股票${pt[1]>=0?'多漲':'少漲'} ${Math.abs(pt[1])}%${pt[3]?'':'（差距不夠明顯，參考就好）'}。` : ''),
     pat ? [ln(pat.key, pat.chan ? (pat.key===pat.hi?'上緣':'下緣') : '關鍵價', '#ff7a00'), ln(pat.bad, pat.chan ? (pat.key===pat.hi?'下緣':'上緣') : '型態失敗', TAC.line), pat.tg&&pat.st&&ln(pat.tg,'等幅目標',TAC.tg)] : []);
   /* 6 支撐壓力 */
   const lt = r => `${S0(r.p)}（${r.n.join('、')}）`;
@@ -1174,6 +1176,8 @@ function taNew(R, ln, add){             // 沒有持股：適合做多、做空�
   R.zone = {t:k==='short'?'反彈放空區（僅供參考）':k==='wait'?'想卡位的話，較安全的範圍':'較安全的建倉範圍', r:[[k==='short'?'放空區':'建倉區', zt+(q.here?'（現價在內）':'')], ['停損', `收盤${k==='short'?'站上':'跌破'} ${S0(q.stop)}（約 ${(q.risk*100).toFixed(1)}%）`], ['第一目標', q.tg==null ? '附近沒有明顯價位' : S0(q.tg)], ['風險報酬比', rr==null ? '無法計算' : `1 : ${rr.toFixed(1)}${thin?'，偏低，不划算':''}`], ...(k==='short' ? [] : [['部位上限', `總資金 ${size.toFixed(1)}%${H.cap?`，約 ${lot(Math.floor(H.cap*size/100/((q.lo+q.hi)/2)))}`:''}`]])]};
   R.chk = k==='short' ? null : `你的進場三條件：${chk.map(x => `${x[0]} ${x[1]?'✓':'✕'}`).join('、')}、相對強度 ${rs==null?'未檢查':`近 60 天比 0050 ${rs>=0?'強':'弱'} ${Math.abs(rs*100).toFixed(1)}%`}（正式規則是和同市場股票比，這裡用 0050 代替）。`;
   const s = TAS[k]; R.note = `歷史檢驗：過去 5 年 250 檔中，符合這種狀態的股票，之後 20 天平均比其他股票${s[1]>=0?'多漲':'少漲'} ${Math.abs(s[1])}%，60 天${s[2]>=0?'多漲':'少漲'} ${Math.abs(s[2])}%。${k==='long'?'優勢不大，停損仍然必要。':''}建倉區本身沒有提高勝率，好處是停損比較近。`;
+  if(isIx(sym)){ R.chk = null; R.zone.t = '參考價位'; R.zone.r = R.zone.r.filter(x => x[0]!=='部位上限').map(x => x[0]==='建倉區' ? ['參考買進區', x[1]] : x); R.act[1][3] = k==='short' ? `反彈到 ${zt} 站不上去，代表弱勢延續。` : '趨勢沒有同步往下，偏空操作是逆勢。';
+    R.note = `這裡把個股的判斷方法用在${code(sym)==='TXF'?'台指期':'大盤'}，沒有單獨回測，只適合看方向和支撐壓力。總持股比例請以每日大盤檢查為準。${code(sym)==='TXF'?'台指期有槓桿，這裡沒有計算保證金與口數；日線是近月日盤，換月時會有價差跳空。':''}` }
   add('plan','操作計畫：'+R.head, k==='long' ? ['▲','做多','y'] : k==='short' ? ['▼','偏空','n'] : k==='range' ? ['–','區間','m'] : ['–','觀望','m'], 120, '最後決定要做多、做空、區間操作或觀望。能買的位置，要離支撐近、停損小，而且上方空間至少是風險的 1.5 倍。', `${R.zone.r.map(x => x[0]+' '+x[1]).join('；')}。`, R.act.map(a => `${a[0]}：${a[1]}。${a[3]}`).join('\n'),
     [ln((q.lo+q.hi)/2, `${k==='short'?'放空區':'建倉區'} ${zt}`, TAC.zone, {b:1, z:[q.lo,q.hi]}), ln(q.stop,'停損',TAC.stop,{b:1}), q.tg&&ln(q.tg,'第一目標',TAC.tg), Z.up[0]&&ln(Z.up[0].p,'壓力',TAC.up), Z.dn[0]&&k!=='long'&&k!=='wait'&&ln(Z.dn[0].p,'支撐',TAC.dn)]);
 }
@@ -1215,7 +1219,7 @@ async function taRun(tour){
   if(dv && dv.kind==='ta' && !!dv.step===tour) return dvClose(); if(dv && dv.kind==='ta' && dv.R.P) return dvStep(tour?1:0); dvClose();
   openPop(null); setTool('cursor'); const s = sym, me = dv = {kind:'ta', step:0, R:{err:'正在讀取法人、融資與除權息資料'}, view:ts.getVisibleLogicalRange()}; $('panel').hidden = true; dvShow(); const gone = () => s!==sym || dv!==me;
   if(chipFetch && s!==DEMO){ if(chipSym!==s){ const c = await chipGet(s); if(gone()) return; if(chipSym!==s && c){ chips = c; chipSym = s } } for(let i = 0; i < 60 && chipBusyNow(); i++) await new Promise(r => setTimeout(r,250)); if(gone()) return; await chipFetch(s, ['inst','margin','div']); if(gone()) return;
-    if(!bench && !holdOf(s)) try{ const b = await candles('0050', ymd(new Date(Date.now()-130*864e5))); if(b.length>60) bench = b.at(-1)[4]/b.at(-61)[4]-1 }catch{} }
+    if(!bench && !holdOf(s) && !isIx(s)) try{ const b = await candles('0050', ymd(new Date(Date.now()-130*864e5))); if(b.length>60) bench = b.at(-1)[4]/b.at(-61)[4]-1 }catch{} }
   const cd = code(s); if(cd){ const d = await fzLoad(cd); if(gone()) return; fzCur = {c:cd, d} }
   await frame(); if(gone()) return; dvCalc(); if(!dv.R.P){ dvShow(); return } dv.msg = s!==DEMO && chipMsg ? chipMsg : ''; dv.iv0 = pref.iv; if(pref.iv!=='D' && !intraday){ dv.iv = pref.iv; pref.iv = 'D'; show() } dvStep(tour?1:0);
 }
@@ -1363,6 +1367,7 @@ function fzMix(R, J){                    // 風險先看技術面，估值只決
 }
 let fzCur = null;                        // {c, d}：目前這檔的報告
 function fzSteps(R, add, ln){
+  if(isIx(sym)) return;
   const d = fzCur && fzCur.c===code(sym) ? fzCur.d : null; if(!d) return void(R.fzn = '還沒連結研究報告。在右側「我的持股」按「連結部位控管與研究報告」，就會加入基本面和估值。'); if(d.none) return void(R.fzn = '研究看板還沒有這檔的報告，所以只用技術面和籌碼面判斷。'); if(d.err) return void(R.fzn = `研究報告讀取失敗，這次只用技術面判斷：${d.err}。`);
   const J = R.fz = fzJudge(d, R.c); R.fd = d; const V = d.zone.v;
   add('fund','基本面：公司賺錢能力', FZF[J.f]||FZQ, 250, '看兩件事：ROIC（投入的本錢能賺多少）和未來兩年的 EPS 是成長還是衰退。報告列為價值陷阱候選的，一律算偏弱。', `${d.one?d.one:''}${J.why.length?`\n${J.why.join('；')}。`:''}\n類型：${d.type||'未註明'}。`, `${d.stop?`報告寫的停損條件，要自己核對有沒有發生：${d.stop}${/。$/.test(d.stop)?'':'。'}`:''}${d.next?`\n下次檢查：${d.next}。`:''}`.trim()||'報告沒有寫停損條件。');
@@ -1407,8 +1412,12 @@ function withDaily(s, f){            // 提醒一律以日線計算
 }
 async function candles(c, from){
   const end = ymd(twNow()), rows = (d, f) => (d||[]).map(f).filter(x => x.slice(1,5).every(v => v>0));
-  if(!hasKey || priv){                // 免金鑰：FinMind 盤後日線
+  if(!hasKey || priv || IX[c]){       // 免金鑰：FinMind 盤後日線
     const j = await api(`fm/price?s=${c}&from=${from}&to=${end}`); if(j.status && j.status!==200){ const e = Error('FinMind 暫時無法提供資料：'+(j.msg||j.status)); e.code = j.status; throw e }
+    if(c==='TXF' && !priv){             // 期交所各契約中，取最近到期、有成交的月契約；只用日盤，換月不調整價差
+      const near = {}; for(const x of j.data||[]) if(x.trading_session==='position' && /^\d{6}$/.test(x.contract_date) && x.volume>0 && x.open>0 && !(near[x.date] && near[x.date].contract_date<x.contract_date)) near[x.date] = x;
+      return rows(Object.values(near), x => [utc(x.date.slice(0,10)), x.open, x.max, x.min, x.close, x.volume*1000]);
+    }
     return rows(j.data, x => [utc(x.date.slice(0,10)), x.open, x.max, x.min, x.close, x.Trading_Volume||0]);
   }
   const out = []; let a = from;       // 富果：單次查詢須小於一年，分段抓
@@ -1438,7 +1447,7 @@ async function history(s){
 async function quote(s){
   const c = code(s), q = await api('quote?s='+c); if(!q.date || !(q.openPrice>0) || !(q.closePrice>0)) return;
   quoteAt[s] = q.lastUpdated ? new Date(q.lastUpdated/1000).toLocaleString('zh-TW', {timeZone:'Asia/Taipei', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false}) : q.date;
-  merge(s, [[utc(q.date), q.openPrice, q.highPrice, q.lowPrice, q.closePrice, (q.total?.tradeVolume||0)*1000]]); check(s, q.closePrice);
+  merge(s, [[utc(q.date), q.openPrice, q.highPrice, q.lowPrice, q.closePrice, q.total?.tradeVolume ? q.total.tradeVolume*1000 : store.get('bars:'+s, []).findLast(b => b[0]===utc(q.date))?.[5]||0]]); check(s, q.closePrice);
 }
 function check(s, price){
   if(s===sym && (drag || draft)) return;
@@ -1472,7 +1481,7 @@ const CH = {margin:j => ({mb:j.map(x => [x.date,x.MarginPurchaseTodayBalance]), 
   div:j => ({div:j.map(x => [x.date,x.after_price/x.before_price])}), inst:j => ({fi:j.filter(x => x.name==='Foreign_Investor').map(x => [x.date,(x.buy-x.sell)/1000]), it:j.filter(x => x.name==='Investment_Trust').map(x => [x.date,(x.buy-x.sell)/1000])})};
 let chipBusy = ''; const chipBusyNow = () => chipBusy===sym;
 chipFetch = async (s, need) => {        // FinMind 盤後籌碼，只補抓缺的日期，一小時內不重複查
-  const c = code(s), z = bars.length && daily[0]; if(!c || !z || chipBusy===s) return; chipBusy = s;
+  const c = code(s), z = bars.length && daily[0]; if(!c || !z || chipBusy===s) return; if(IX[c]){ chipMsg = '指數與期貨沒有個股籌碼'; subLegend(); return } chipBusy = s;
   try{
     for(const ds of need){ chips.m = chips.m || {}; const m = chips.m[ds] || {}, first = ymd(new Date(z.t*1000)); if(m.at > Date.now()-3600e3 && m.from<=first) continue;
       const from = m.to && m.from<=first ? ymd(new Date(Date.parse(m.to)-7*864e5)) : first; chipMsg = '籌碼下載中'; subLegend();
@@ -1498,7 +1507,7 @@ async function pollQuotes(){
       if((due[s]||0) > n) continue; calls.push(n); due[s] = n + (isOpen() ? (s===sym?15e3:60e3) : 600e3);
       try{ await quote(s) }catch(e){ live(e.message); if(e.code===503) return hasKey = false, due = {}; if(e.code!==404) return; continue }
     }
-    live(`${isOpen()?'盤中，每 15 秒更新目前股票':'非交易時段，每 10 分鐘檢查一次'}。提醒中 ${count(watch)} 條。`);
+    live(`${code(sym)==='TXF'?'台指期近只有盤後日盤資料':isOpen()?'盤中，每 15 秒更新目前股票':'非交易時段，每 10 分鐘檢查一次'}。提醒中 ${count(watch)} 條。`);
   } finally { ticking = false }
 }
 setInterval(pollQuotes, 3000); setInterval(() => ready && loadChips(sym), 600e3);
@@ -1517,10 +1526,10 @@ $('keyb').hidden = hosted;            // 富果金鑰只給電腦版用，不放
 $('keyb').onclick = () => { $('kerr').textContent = ''; $('akey').value = ''; $('keydel').hidden = !hasKey; $('dkey').showModal() };
 for(const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
 let names = null; const NK = x => x.replace(/臺/g,'台').replace(/\s/g,'').toUpperCase();
-const nameList = () => names ??= fetch('stocks-tw.json').then(r => r.ok ? r.json() : Promise.reject()).then(a => a.map(([c,n]) => [c,n,NK(n)]).sort((a,b) => /^00/.test(a[0])-/^00/.test(b[0]))).catch(() => { names = null; return [] });
+const nameList = () => names ??= fetch('stocks-tw.json').then(r => r.ok ? r.json() : Promise.reject()).then(a => [['TAIEX',IX.TAIEX,'加權指數|台股加權指數|台灣加權指數|大盤'], ['TXF',IX.TXF,'台指期近|台指期|台指近|台指期近月|TX|台指|期指'], ...a.map(([c,n]) => [c,n,NK(n)]).sort((a,b) => /^00/.test(a[0])-/^00/.test(b[0]))]).catch(() => { names = null; return [] });
 async function nameAuto(from){           // 代號和名稱互相帶入；名稱只打一部分時列出選項
   const A = await nameList(), c = $('code'), n = $('cname'), q = NK((from==='c'?c:n).value), set = r => { c.value = r[0]; n.value = r[1]; $('nsug').hidden = true };
-  let L = []; if(from==='c'){ const x = A.find(r => r[0]===q); n.value = x ? x[1] : ''; L = q && !x ? A.filter(r => r[0].startsWith(q)) : [] } else { const x = A.find(r => r[2]===q); c.value = x ? x[0] : ''; L = q ? A.filter(r => r[2].startsWith(q)).concat(A.filter(r => r[2].indexOf(q)>0)).filter(r => r!==x) : []; if(!x && L.length===1) c.value = L[0][0] }
+  let L = []; if(from==='c'){ const x = A.find(r => r[0]===q); n.value = x ? x[1] : ''; L = q && !x ? A.filter(r => r[0].startsWith(q)) : [] } else { const x = q && A.find(r => r[2].split('|').includes(q)); c.value = x ? x[0] : ''; L = q ? A.filter(r => r[2].startsWith(q)).concat(A.filter(r => r[2].indexOf(q)>0)).filter(r => r!==x) : []; if(!x && L.length===1) c.value = L[0][0] }
   $('nsug').replaceChildren(...L.slice(0,8).map(r => el('li', {}, el('button', {type:'button', textContent:`${r[0]} ${r[1]}`, onclick:() => { set(r); $('addgo').focus() }})))); $('nsug').hidden = !L.length; $('aerr').textContent = '';
 }
 $('code').oninput = () => nameAuto('c'); $('cname').oninput = e => { if(!e.isComposing) nameAuto('n') }; $('cname').addEventListener('compositionend', () => nameAuto('n'));
@@ -1531,7 +1540,7 @@ async function addCode(c, years, n){     // 下載日線並開啟，回傳根數
 }
 async function openCode(c, years, n){ const s = syms().find(x => code(x)===c); if(s) return load(s); hint(`正在下載 ${c} ${n||''}`); try{ hint(`已下載 ${await addCode(c, years, n)} 根日線`) }catch(e){ hint(e.message) } }
 $('fadd').onsubmit = async e => {
-  e.preventDefault(); const c = $('code').value.trim().toUpperCase(), er = $('aerr'), go = $('addgo'); if(!/^\d{4,6}[A-Z]?$/.test(c)) return er.textContent = $('cname').value.trim() ? $('nsug').hidden ? '找不到這個名稱，請改用代號。' : '有好幾檔符合，請從清單選一檔。' : '請輸入股票代號或名稱，例如 2330 或台積電。';
+  e.preventDefault(); const c = $('code').value.trim().toUpperCase(), er = $('aerr'), go = $('addgo'); if(!IX[c] && !/^\d{4,6}[A-Z]?$/.test(c)) return er.textContent = $('cname').value.trim() ? $('nsug').hidden ? '找不到這個名稱，請改用代號。' : '有好幾檔符合，請從清單選一檔。' : '請輸入股票代號或名稱，例如 2330 或台積電。';
   go.disabled = true; er.textContent = '下載中，請稍候。'; try{ const k = await addCode(c, +$('years').value); $('dadd').close(); hint(`已下載 ${k} 根日線`) }catch(x){ er.textContent = x.message }finally{ go.disabled = false }
 };
 $('fkey').onsubmit = async e => {
@@ -1542,7 +1551,7 @@ $('fkey').onsubmit = async e => {
 $('keydel').onclick = async () => { try{ await api('key', {method:'POST', body:''}); hasKey = false; due = {}; for(const k in quoteAt) delete quoteAt[k]; $('dkey').close(); live('已移除金鑰，改用盤後日線。'); pollQuotes() }catch(x){ $('kerr').textContent = x.message } };
 
 /* ---------- 上方按鈕 ---------- */
-$('sym').onchange = e => { if(!daily.length && sym!==DEMO){} load(e.target.value) };
+$('sym').onchange = e => { if(!daily.length && sym!==DEMO){} const v = e.target.value; if(IX[v]){ $('sym').value = sym; return openCode(v, 5, IX[v]) } load(v) };
 $('iv').onclick = e => { if(dv && dv.step) dvStep(0); const v = e.target.dataset.v; if(v && !e.target.disabled){ pref.iv = v; savePref(); show() } };
 const tog = (id, k, f) => { const b = $(id), s = () => { b.setAttribute('aria-pressed', !!pref[k]); f && f(pref[k]) }; b.onclick = () => { pref[k] = !pref[k]; savePref(); s() }; s() };
 tog('log','log', v => { chart.priceScale('right').applyOptions({mode:v?1:0}); poke() });
