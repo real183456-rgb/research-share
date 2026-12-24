@@ -52,7 +52,7 @@ header>*{flex:none}header select{max-width:190px;font-weight:700;background:var(
   <span class="ind"><button id="dvrun" aria-pressed="false" title="判斷 A/D 和股價有沒有背離，直接給結論與建議">背離分析</button><button id="dvtour" aria-pressed="false" aria-label="背離分析：一步一步帶我看" title="背離分析：一步一步帶我看"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h4v-4h4v-4h4V7h4M14 4l6 3-3 5"/></svg></button></span>
 </div>
 <style>body.hist{grid-template-rows:auto auto auto minmax(0,1fr)}#hist{grid-column:1/-1;display:flex;gap:8px;align-items:center;padding:5px 10px;border-bottom:1px solid var(--rule);background:var(--panel);overflow-x:auto}#hist>*{flex:none}#hist button,#hist input{min-height:32px}#dv #dvt{margin-right:6px}#hmsg{color:var(--mute);font-size:14px}</style>
-<div id="hist" role="toolbar" aria-label="歷史模式" hidden><button id="hprev">‹ 前一天</button><input id="hdate" type="date" aria-label="當作最新一天的日期"><button id="hnext">後一天 ›</button><button id="hend">關閉</button><span id="hmsg" role="status"></span></div>
+<div id="hist" role="toolbar" aria-label="歷史模式" hidden><button id="hprev" title="鍵盤 ← 也可以">‹ 前一天</button><input id="hdate" type="date" aria-label="當作最新一天的日期"><button id="hnext" title="鍵盤 → 也可以">後一天 ›</button><button id="hend">關閉</button><span id="hmsg" role="status"></span></div>
 <style>
 nav{border-right:1px solid var(--rule);overflow-y:auto;scrollbar-width:none;padding:4px 2px}
 nav button{display:grid;place-items:center;width:43px;height:42px;padding:0;border-color:transparent}

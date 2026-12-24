@@ -1109,7 +1109,7 @@ const TAW = {'W 底':'兩個低點差不多高，站上中間的高點（頸線�
 const holdAll = () => store.get('hold', {list:{}}), holdOf = s => holdAll().list[code(s)] || null, S0 = p => tick(p).toLocaleString('zh-TW'), YN = v => (v>=0?'+':'−')+Math.abs(Math.round(v)).toLocaleString('zh-TW')+' 元', lot = n => n>=1000 ? `${+(n/1000).toFixed(2)} 張` : `${Math.round(n)} 股`;
 let b50 = null;                         // 0050 日線，算相對強度用；歷史模式同樣截到那天
 const benchNow = () => { const b = cut(b50||[]); return b.length>60 ? b.at(-1)[4]/b.at(-61)[4]-1 : null };
-async function benchLoad(){ const from = (asof??Date.now()/1000)-130*DAY; if(isIx(sym) || !code(sym) || b50 && b50.from<=from+DAY || asof==null && holdOf(sym)) return; try{ const b = await candles('0050', ymd(new Date(from*1000))); if(b.length){ b.from = from; b50 = b } }catch{} }
+async function benchLoad(){ const from = (asof??Date.now()/1000)-130*DAY; if(isIx(sym) || !code(sym) || b50 && b50.from<=from || asof==null && holdOf(sym)) return; try{ const b = await candles('0050', ymd(new Date((from-400*DAY)*1000))); if(b.length){ b.from = from-400*DAY; b50 = b } }catch{} }
 const biasM = (s, a = '偏多', b = '偏空', m = '整理') => s==null ? ['?','資料不足','m'] : s>0 ? ['▲',a,'y'] : s<0 ? ['▼',b,'n'] : ['–',m,'m'];
 function taClosed(kind){ const L = daily.at(-1).t, n = twNow(), today = asof!=null ? L : Math.floor(n/864e5)*DAY, done = asof!=null || today>L || today===L && !nightOnly(L) && n.getUTCHours()*60+n.getUTCMinutes()>=815, wk = t => Math.floor((t/DAY+3)/7), mo = t => new Date(t*1000).toISOString().slice(0,7); if(kind==='w') return wk(today)>wk(L) || done && new Date(L*1000).getUTCDay()===5; let x = L+DAY; while(isWk(x)) x += DAY; return mo(today)>mo(L) || done && mo(x)!==mo(L) }
 function taAdj(){ const m = chips.d.div||{}, E = Object.keys(m).map(Number), F = Array(bars.length).fill(1); let f = 1; for(let i = bars.length-1; i > 0; i--){ F[i] = f; for(const e of E) if(e<=bars[i].t && e>bars[i-1].t && m[e]>.3 && m[e]<=1) f *= m[e] } F[0] = f; return F }
@@ -1232,7 +1232,7 @@ async function taRun(tour){
 function taKeep(){ push(); const t = bars.at(-1).t; items = [...items.filter(d => d.auto!=='ta'), ...taLines('plan').flatMap(l => l.z ? [[l.z[0],'建倉區下緣'],[l.z[1],'建倉區上緣']].map(([p,n]) => ({p,n,c:l.c})) : [l]).map(l => ({...fresh('hline',[{t,p:tick(l.p)}]), color:l.c, w:l.b?2:1, style:l.b?'solid':'dash', text:l.n, auto:'ta'}))]; changed(); hint(asof!=null ? '線已留在圖上，按「後一天」可以對照後來的走勢' : '已存成水平線，選取後可以設到價提醒') }
 /* ---------- 歷史模式：把某一天當成最新一天 ---------- */
 function histUi(){ const T = allBars(); $('hist').hidden = !histOn; document.body.classList.toggle('hist', histOn); $('dvhist').setAttribute('aria-pressed', histOn); if(!histOn || !T.length) return;
-  const i = $('hdate'), at = daily.at(-1).t; i.min = dstr(T[Math.min(129,T.length-1)].t); i.max = dstr(T.at(-1).t); i.value = dstr(at); $('hprev').disabled = at<=T[Math.min(129,T.length-1)].t; $('hnext').disabled = asof==null; $('hmsg').textContent = asof!=null ? '歷史模式：這天以後的 K 棒已隱藏' : '選一天，當成最新一天來解讀'; $('hend').textContent = asof!=null ? '回到最新' : '關閉' }
+  const i = $('hdate'), at = daily.at(-1).t; i.min = dstr(T[Math.min(129,T.length-1)].t); i.max = dstr(T.at(-1).t); i.value = dstr(at); $('hprev').disabled = at<=T[Math.min(129,T.length-1)].t; $('hnext').disabled = asof==null; $('hmsg').textContent = asof!=null ? '歷史模式：這天以後的 K 棒已隱藏，按 ← → 換日' : '選一天，當成最新一天來解讀'; $('hend').textContent = asof!=null ? '回到最新' : '關閉' }
 async function histGo(t){                // t 為 null 時回到最新；非交易日取前一個交易日
   const T = allBars().map(b => b.t), was = asof, s = sym; if(t!=null){ if(T.length<131) return hint('這檔的日線太短，不能用歷史模式'); t = T.findLast(x => x<=t) ?? T[0]; if(t<T[129]){ t = T[129]; hint(`前面要留 130 根日線才能判斷，最早可選 ${dstr(t)}`) } if(t>=T.at(-1)) t = null }
   if(t===was) return histUi(); if(!$('ask').hidden) askShow(false); setTool('cursor'); vdrag = null;
@@ -1245,6 +1245,9 @@ async function histGo(t){                // t 為 null 時回到最新；非交�
 }
 { let w; const step = d => { const T = allBars().map(b => b.t), i = T.findLastIndex(t => t<=daily.at(-1).t); if(T[i+d]!=null) histGo(T[i+d]) };
   $('hprev').onclick = () => step(-1); $('hnext').onclick = () => step(1); $('hdate').onchange = e => { clearTimeout(w); const v = e.target.value; if(v>='1990') w = setTimeout(() => histGo(utc(v)), 500) };   // 等年份打完再算
+  let wait = false; addEventListener('keydown', e => {   // 左右鍵換日；打字、選單、對話框裡維持原本用途，日期欄也直接換日
+    const d = {ArrowLeft:-1, ArrowRight:1}[e.key], t = e.target; if(!d || !histOn || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || t.id!=='hdate' && t.closest?.('input,textarea,select,dialog,.pop:not(#dv,#ask)')) return;
+    e.preventDefault(); e.stopPropagation(); if(wait) return; wait = true; clearTimeout(w); step(d); requestAnimationFrame(() => requestAnimationFrame(() => wait = false)) }, true);   // 按住不放時，畫完一天才走下一天
   const end = () => { clearTimeout(w); histOn = false; if(asof!=null) histGo(null); else histUi() }; $('hend').onclick = end; $('dvhist').onclick = () => { if(histOn) return end(); histOn = true; histUi(); $('hdate').focus() } }
 $('tarun').onclick = () => taRun(false); $('tatour').onclick = () => taRun(true);
 
