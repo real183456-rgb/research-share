@@ -970,14 +970,14 @@ const dvMark = (q, f) => q.m ? q.m : q.st==null ? ['?','沒資料','m'] : f.div 
   q.k==='ad' ? ['–','沒有背離','m'] : q.k==='loc' ? (q.st ? ['✓','在附近','ok'] : ['–','不在附近','m']) : !q.st ? ['–','中性','m'] : (q.st>0)===!f.up ? ['▲','偏多','y'] : ['▼','偏空','n'];
 const dvPress = () => { for(const [id,k,t] of [['dvrun','dv',0],['dvtour','dv',1],['tarun','ta',0],['tatour','ta',1]]) $(id).setAttribute('aria-pressed', !!dv && (dv.kind||'dv')===k && !!dv.step===!!t) };
 function dvShow(){
-  const R = dv.R, B = $('dvb'), s = dv.step, p = (t, c) => el('p', {textContent:t, className:c||''}), btn = (t, f, c) => el('button', {textContent:t, onclick:f, className:c||''}); $('dv').hidden = false; dvPress(); $('dvask').hidden = !(priv && priv.chat && dv.kind==='ta' && R.P);
+  const R = dv.R, B = $('dvb'), s = dv.step, p = (t, c) => el('p', {textContent:t, className:c||''}), btn = (t, f, c) => el('button', {textContent:t, onclick:f, className:c||''}); if($('dv').hidden){ $('dv').hidden = false; winPut('dv') } dvPress(); $('dvask').hidden = !(priv && priv.chat && dv.kind==='ta' && R.P);
   $('dvt').textContent = `${sym}・${s ? (s<=(R.P||[]).length ? `逐步解讀 ${s}／${R.P.length}` : '逐步解讀・總結') : dv.kind==='ta' ? '盤勢解讀' : 'A/D 背離分析'}`;
   if(R.err) return B.replaceChildren(p(R.err));
   const N = R.P.length, isTa = dv.kind==='ta', list = () => el('ol', {className:'dvl'}, ...R.P.map((q,i) => { const [m,t,c] = dvMark(q, R.f); return el('li', {}, el('button', {title:'看這一步的說明', onclick:() => dvStep(i+1)}, el('i', {textContent:m, className:c}), el('span', {textContent:q.t}), el('small', {textContent:t}))) }));
   if(s && s<=N){ const q = R.P[s-1], [m,t,c] = dvMark(q, R.f);
     B.replaceChildren(el('h3', {textContent:`${s}. ${q.t}`}), el('h4', {textContent:'看什麼'}), p(q.look), el('h4', {textContent:'現在的狀況'}), p(q.now), el('div', {className:'dvr '+c}, el('b', {textContent:`${m} ${t}`}), ...q.why.split('\n').map(x => p(x))),
       el('div', {className:'row'}, btn('上一步', () => dvStep(s-1)), btn(s===N?'看總結':'下一步', () => dvStep(s+1), 'pri'), btn('回到結論', () => dvStep(0)))); }
-  else if(isTa) B.replaceChildren(...taBody(R), el('div', {className:'row'}, btn(s?'再看一次步驟':'一步一步帶我看', () => dvStep(1), 'pri'), btn('把線留在圖上', taKeep), btn(R.h?'修改持股':'輸入持股', () => $('holdb').click()), btn('關閉', dvClose)));
+  else if(isTa) B.replaceChildren(...taBody(R), el('div', {className:'row ft'}, btn(s?'再看一次步驟':'一步一步帶我看', () => dvStep(1), 'pri'), btn('把線留在圖上', taKeep), ...(linked() ? [] : [btn(R.h?'修改持股':'輸入持股', () => $('holdb').click())])));
   else B.replaceChildren(el('h3', {textContent:R.head}), p(R.sum), el('div', {className:'dvr'}, el('b', {textContent:'建議'}), p(R.act)), list(),
       ...(R.f.div ? [el('p', {textContent:R.up ? DVS.up : DVS.dn, className:'dvh'})] : []), p(`日線資料到 ${dstr(daily.at(-1).t)}${dv.msg?'；'+dv.msg:''}。這是依固定規則算出的解讀，買賣仍由你決定。`, 'dvh'),
       el('div', {className:'row'}, btn(s?'再看一次步驟':'一步一步帶我看', () => dvStep(1), 'pri'), btn(s?'回到原本畫面':'關閉', s ? () => dvStep(0) : dvClose)));
@@ -1008,11 +1008,11 @@ function dvStep(n){
   if(!n && was) dvBack(); dvShow(); poke();
 }
 function dvBack(){ if(dv.iv){ pref.iv = dv.iv; dv.iv = null; savePref(); show() } else if(dv.view) ts.setVisibleLogicalRange(dv.view); dv.view = null }
-function dvClose(){ if(!dv) return; const was = dv.step; if(was || dv.kind==='ta' && dv.view) dvBack(); dv = null; $('dv').hidden = true; askShow(false); dvPress(); $('panel').hidden = !pref.side; if(was) buildSubs(); poke() }
+function dvClose(){ if(!dv) return; const was = dv.step; if(was || dv.kind==='ta' && dv.view) dvBack(); dv = null; $('dv').hidden = true; winMode('dv',''); askShow(false); dvPress(); $('panel').hidden = !pref.side; if(was) buildSubs(); poke() }
 function dvCalc(){ const R = intraday ? {err:'背離分析只支援日線資料。'} : withDaily(sym, dv.kind==='ta' ? taAnalyse : dvAnalyse); dv = {...dv, R, t:R.f ? [daily[R.f.a.i].t, daily[R.f.b.i].t] : null} }
 async function dvRun(tour){
   if(dv && dv.kind==='ta') dvClose(); if(dv && !!dv.step===tour) return dvClose(); if(dv) return dvStep(tour?1:0);
-  openPop(null); setTool('cursor'); const s = sym, me = dv = {step:0, R:{err:'正在讀取法人與融資資料'}}; dvShow(); $('dv').scrollTop = 0;
+  openPop(null); setTool('cursor'); const s = sym, me = dv = {step:0, R:{err:'正在讀取法人與融資資料'}}; dvShow();
   if(chipFetch && s!==DEMO){ if(chipSym!==s){ const c = await chipGet(s); if(s!==sym || dv!==me) return; if(chipSym!==s && c){ chips = c; chipSym = s } } for(let i = 0; i < 60 && chipBusyNow(); i++) await new Promise(r => setTimeout(r,250)); if(s!==sym || dv!==me) return; await chipFetch(s, ['inst','margin']) }
   if(s!==sym || dv!==me) return; dvCalc(); dv.msg = s!==DEMO && chipMsg ? chipMsg : ''; if(tour && dv.R.P) dvStep(1); else { dvShow(); poke() }
 }
@@ -1180,16 +1180,19 @@ function taNew(R, ln, add){             // 沒有持股：適合做多、做空�
 function taBody(R){                     // 結論卡：先結論，再三個週期、型態、操作、價位階梯
   const p = (t, c) => el('p', {textContent:t, className:c||''}), pill = m => el('td', {}, el('span', {className:'pl '+m[2], textContent:m[0]+' '+m[1]})), T = R.T, row = (n, s, k) => el('tr', {}, el('th', {textContent:n}), pill(biasM(s)), pill(biasM(k.s,'法人買','法人賣','中性').map((x,i) => i===1&&k.s==null ? '沒資料' : x)));
   const L = [...taLines('plan').map(l => ({...l, n:l.z?l.n.replace(/ .*/,''):l.n})), {p:R.c, n:'現價', c:'', now:1}].sort((a,b) => b.p-a.p), hd = (t, x) => el('h4', {}, t, ...(x?[x]:[]));
-  const M = R.mix, J = R.fz, d = R.fd;
-  return [...(M ? [el('h3', {textContent:M.h, className:'hd '+M.t}), p(M.s), el('div', {className:'ps mx'}, ...M.p.map(q => el('div', {}, el('small', {textContent:q[0]}), el('span', {className:'pl '+q[1][2], textContent:q[1][0]+' '+q[1][1]})))), ...(J.old ? [p(`注意：${J.old}，估值要重新確認。`,'dvh')] : []), hd('技術面結論'), el('p', {}, el('b', {textContent:R.head+'。'}), R.sum)] : [el('h3', {textContent:R.head, className:'hd '+R.tag}), p(R.sum)]),
-    ...(R.pos ? [el('div', {className:'ps'}, ...R.pos.map(q => el('div', {}, el('small', {textContent:q[0]}), el('b', {textContent:q[1], className:q[2]||''}))))] : []),
-    el('table', {className:'tt'}, el('tr', {}, el('th'), el('th', {textContent:'技術面'}), el('th', {textContent:'籌碼面'})), row('短期（5 天）',T.short,R.K[0]), row('中期（20 天）',T.mid,R.K[1]), row('長期（60 天以上）',T.long,R.K[2]), el('tr', {}, el('th', {textContent:'型態'}), el('td', {colSpan:2, textContent:R.pn}))),
-    ...(M ? [hd('基本面與估值'), el('table', {className:'tt kv'}, ...[['估值', J.vt], ...d.zone.v.map(x => [`${x.n} 分批價`, x.b.map(S0).join('／')]), ['不新建倉價', d.zone.v.map(x => x.no&&S0(x.no)).filter(Boolean).join('、')||'未設定'], ['期望值', d.exp ? `${S0(d.exp)}（${pct(J.up)}）` : '未提供'], ['ROIC 5 年中位數', d.roic==null ? '無法比較' : d.roic+'%'], ['自估 EPS 2027E／2028E', d.eps[0]==null ? '未提供' : `${d.eps[0]}／${d.eps[1]} 元`], ['報告更新日', d.date]].map(x => el('tr', {}, el('th', {textContent:x[0]}), el('td', {textContent:x[1]}))))] : []),
-    hd(M?'技術面操作細節':'操作建議'), ...R.act.map(a => el('div', {className:'ac'}, el('div', {}, el('b', {textContent:a[0]}), el('span', {className:'pl '+a[2], textContent:a[1]})), p(a[3]))),
-    ...(R.zone ? [hd(R.zone.t), el('table', {className:'tt kv'}, ...R.zone.r.map(x => el('tr', {}, el('th', {textContent:x[0]}), el('td', {textContent:x[1]}))))] : []),
-    hd('價位由高到低'), el('ul', {className:'ld'}, ...L.map(l => { const d = el('i'); d.style.background = l.c||'var(--ink)'; return el('li', {className:l.now?'on':''}, d, el('span', {textContent:l.n}), el('b', {textContent:l.z?`${S0(l.z[0])}～${S0(l.z[1])}`:S0(l.p)}), el('small', {textContent:l.now?'':pct((l.p/R.c-1)*100)})) })),
-    ...(R.chk ? [p(R.chk,'dvh')] : []), ...(R.fzn ? [p(R.fzn,'dvh')] : []), ...(M ? [p('基本面分級是簡化規則：ROIC 中位數 15% 以上加分、8% 以下扣分，EPS 成長 10% 以上加分、衰退 5% 以上扣分。綜合評估還沒有回測過。','dvh')] : []), p(R.note,'dvh'), p(`日線資料到 ${dstr(daily.at(-1).t)}${dv.msg?'；'+dv.msg:''}。${R.h?`持股${holdAll().src?`來自部位控管（${holdAll().asof} 更新）`:`是 ${holdAll().at||''} 輸入的`}，`:''}不含大盤判斷，加碼或建倉前請先對照每日大盤檢查的建議總持股。依固定規則計算，買賣由你決定。`,'dvh')];
+  const M = R.mix, J = R.fz, d = R.fd, kv = r => el('table', {className:'tt kv'}, ...r.map(x => el('tr', {}, el('th', {textContent:x[0]}), el('td', {textContent:x[1]})))), box = (r, c = '') => el('div', {className:'ps mx '+c}, ...r.map(q => el('div', {}, el('small', {textContent:q[0]}), q[3] ? el('span', {className:'pl '+q[2], textContent:q[1]}) : el('b', {textContent:q[1], className:q[2]||''}), ...(q[4] ? [el('small', {textContent:q[4]})] : []))));
+  const up = R.Z.up[0], gap = v => pct((v/R.c-1)*100), z = R.g.z, a2 = R.act[2], px = R.pos ? [['上方壓力', up?S0(up.p):'無', up?'y':'', 0, up&&gap(up.p)], ['現價', S0(R.c)], [a2[0], a2[1], 'n', 0, gap(+a2[1].replace(/,/g,''))]] : [R.zone.r[0], ['停損', S0(z.stop), 'n', 0, gap(z.stop)], ['第一目標', z.tg==null?'無':S0(z.tg), 'y', 0, z.tg!=null&&gap(z.tg)]];
+  const T5 = [['重點', [el('h3', {textContent:M?M.h:R.head, className:'hd '+(M?M.t:R.tag)}), p(M?M.s:R.sum), ...(M ? [box(M.p.map(q => [q[0], q[1][0]+' '+q[1][1], q[1][2], 1]))] : []), ...(M&&J.old ? [p(`注意：${J.old}，估值要重新確認。`,'dvh')] : []), box(px), ...(R.pos ? [box(R.pos)] : []), box([...R.act.slice(0, R.pos?2:3).map(a => [a[0], a[1], a[2], 1]), ...(R.pos ? [['為什麼', '看操作 ›', '', 1]] : [])], 'go')]],
+    ['操作', [...R.act.map(a => el('div', {className:'ac'}, el('div', {}, el('b', {textContent:a[0]}), el('span', {className:'pl '+a[2], textContent:a[1]})), p(a[3]))), ...(R.zone ? [hd(R.zone.t), kv(R.zone.r)] : []), ...(R.chk ? [p(R.chk,'dvh')] : [])]],
+    ['趨勢籌碼', [el('table', {className:'tt'}, el('tr', {}, el('th'), el('th', {textContent:'技術面'}), el('th', {textContent:'籌碼面'})), row('短期（5 天）',T.short,R.K[0]), row('中期（20 天）',T.mid,R.K[1]), row('長期（60 天以上）',T.long,R.K[2]), el('tr', {}, el('th', {textContent:'型態'}), el('td', {colSpan:2, textContent:R.pn}))), ...(M ? [el('p', {}, el('b', {textContent:R.head+'。'}), R.sum)] : [])]],
+    ...(M ? [['估值', [kv([['估值', J.vt], ...d.zone.v.map(x => [`${x.n} 分批價`, x.b.map(S0).join('／')]), ['不新建倉價', d.zone.v.map(x => x.no&&S0(x.no)).filter(Boolean).join('、')||'未設定'], ['期望值', d.exp ? `${S0(d.exp)}（${pct(J.up)}）` : '未提供'], ['ROIC 5 年中位數', d.roic==null ? '無法比較' : d.roic+'%'], ['自估 EPS 2027E／2028E', d.eps[0]==null ? '未提供' : `${d.eps[0]}／${d.eps[1]} 元`], ['報告更新日', d.date]])]]] : []),
+    ['價位', [el('ul', {className:'ld'}, ...L.map(l => { const d = el('i'); d.style.background = l.c||'var(--ink)'; return el('li', {className:l.now?'on':''}, d, el('span', {textContent:l.n}), el('b', {textContent:l.z?`${S0(l.z[0])}～${S0(l.z[1])}`:S0(l.p)}), el('small', {textContent:l.now?'':gap(l.p)})) }))]]];
+  if(!T5.some(x => x[0]===taTab)) taTab = '重點'; const pick = n => { taTab = n; for(const b of nav.children) b.setAttribute('aria-selected', b.textContent===n); for(const x of pan.children) x.classList.toggle('on', x.dataset.t===n); $('dvb').scrollTop = 0 };
+  const nav = el('div', {className:'tb', role:'tablist'}, ...T5.map(x => el('button', {type:'button', role:'tab', textContent:x[0], onclick:() => pick(x[0])}))), pan = el('div', {className:'tps'}, ...T5.map(x => { const e = el('section', {className:'tp'}, el('h4', {className:'tpn', textContent:x[0]}), ...x[1]); e.dataset.t = x[0]; return e }));
+  pick(taTab); const go = pan.querySelector('.go'); go.title = '看操作細節'; go.onclick = () => pick('操作');
+  return [nav, pan, el('details', {}, el('summary', {textContent:'判斷依據與限制'}), ...(R.fzn ? [p(R.fzn,'dvh')] : []), ...(M ? [p('基本面分級是簡化規則：ROIC 中位數 15% 以上加分、8% 以下扣分，EPS 成長 10% 以上加分、衰退 5% 以上扣分。綜合評估還沒有回測過。','dvh')] : []), p(R.note,'dvh'), p(`${R.h?`持股${holdAll().src?`來自部位控管（${holdAll().asof} 更新）`:`是 ${holdAll().at||''} 輸入的`}，`:''}不含大盤判斷，加碼或建倉前請先對照每日大盤檢查的建議總持股。`,'dvh')), p(`日線到 ${dstr(daily.at(-1).t)}${dv.msg?'；'+dv.msg:''}。依固定規則計算，買賣由你決定。`,'dvh')];
 }
+let taTab = '重點';
 const taLines = k => (dv.R.lines[k]||[]).filter(l => l && l.p>0);
 function paintTA(ctx, W){
   const R = dv.R; if(!R.P) return; const k = dv.step && dv.step<=R.P.length ? R.P[dv.step-1].k : 'plan', H = paneH(), n = bars.length-1, X = i => xAt(idx(daily[i].t)), F = '600 13px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'; ctx.save(); ctx.font = F;
@@ -1205,7 +1208,7 @@ function paintTA(ctx, W){
     ctx.strokeStyle = l.c; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x1-8,Math.max(0,Math.min(H,y))); ctx.lineTo(x1,Y); ctx.stroke(); ctx.fillStyle = l.c; ctx.beginPath(); ctx.roundRect(x1,Y-11,w,22,4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(s,x1+7,Y+4.5) }
   ctx.restore();
 }
-function taView(n){ const W = ts.width(), L = bars.length-1, b = Math.min(n, L), pad = !$('ask').hidden && W>1250 ? 850 : 430, free = W>900 ? W-pad-200 : W*.62; const N = b*W/Math.max(free,W*.25); ts.setVisibleLogicalRange({from:L-b-(W>900?pad/W*N:0), to:L+(W>900?195:W*.36)/W*N}); chart.priceScale('right').applyOptions({autoScale:true}) }
+function taView(n){ const W = ts.width(), L = bars.length-1, b = Math.min(n, L), pad = winPad(W), free = W>900 ? W-pad-200 : W*.62; const N = b*W/Math.max(free,W*.25); ts.setVisibleLogicalRange({from:L-b-(W>900?pad/W*N:0), to:L+(W>900?195:W*.36)/W*N}); chart.priceScale('right').applyOptions({autoScale:true}) }
 candle.applyOptions({autoscaleInfoProvider:f => { const r = f(); if(r && r.priceRange && dv && dv.kind==='ta' && dv.R.P){ const q = r.priceRange, k = dv.step && dv.step<=dv.R.P.length ? dv.R.P[dv.step-1].k : 'plan'; for(const l of taLines(k)) if(l.p>dv.R.c*.6 && l.p<dv.R.c*1.5){ q.minValue = Math.min(q.minValue,l.p); q.maxValue = Math.max(q.maxValue,l.p) } } return r }});
 const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 async function taRun(tour){
@@ -1219,26 +1222,44 @@ async function taRun(tour){
 function taKeep(){ push(); const t = bars.at(-1).t; items = [...items.filter(d => d.auto!=='ta'), ...taLines('plan').flatMap(l => l.z ? [[l.z[0],'建倉區下緣'],[l.z[1],'建倉區上緣']].map(([p,n]) => ({p,n,c:l.c})) : [l]).map(l => ({...fresh('hline',[{t,p:tick(l.p)}]), color:l.c, w:l.b?2:1, style:l.b?'solid':'dash', text:l.n, auto:'ta'}))]; changed(); hint('已存成水平線，選取後可以設到價提醒') }
 $('tarun').onclick = () => taRun(false); $('tatour').onclick = () => taRun(true);
 
+/* ---------- 解讀與討論視窗：放大、收合、拖曳邊角調整大小 ---------- */
+pref.win = pref.win || {};              // 只記住大小；放大與收合每次重開都還原
+const winPad = W => { const x0 = $('chart').getBoundingClientRect().left, r = ['dv','ask'].filter(k => !$(k).hidden && !$(k).classList.contains('max')).map(k => $(k).getBoundingClientRect().right-x0+14); return Math.max(60, Math.min(W*.6, ...(r.length ? [Math.max(...r)] : [430]))) };
+const winView = () => { if(dv && dv.kind==='ta' && dv.R.P && ts.width()>900 && !document.querySelector('#dv.max,#ask.max')){ const n = dv.step; taView(n && n<=dv.R.P.length ? dv.R.P[n-1].n : Math.max(90, dv.R.P[4].n)); poke() } };
+function winPut(k){                    // 套用大小，並確保整個視窗留在畫面內；手機固定在下方
+  const e = $(k), o = pref.win[k]||{}, st = e.style; for(const p of ['width','height','maxHeight']) st[p] = ''; if(e.classList.contains('max')) return; if(innerWidth<=700){ st.left = st.top = ''; return }
+  const r = $('dv').getBoundingClientRect(); if(k==='ask' && !e.dataset.moved || k==='dv' && !st.top){ st.top = Math.max(8, k==='ask' ? Math.min(r.top, innerHeight-420) : Math.min(180, innerHeight-520))+'px'; st.left = (k==='ask' ? r.right+8 : 62)+'px' }
+  if(o.w) st.width = Math.min(o.w, innerWidth-16)+'px'; st.left = Math.max(8, Math.min(parseFloat(st.left), innerWidth-e.offsetWidth-8))+'px'; const y = parseFloat(st.top), room = innerHeight-y-10;
+  if(!e.classList.contains('min')){ st.maxHeight = room+'px'; if(o.h || k==='ask') st.height = Math.min(o.h||640, room)+'px' }
+}
+function winMode(k, m){ const e = $(k), c = e.classList; for(const x of ['max','min']) c.toggle(x, x===m); const b = (q, on, t, d) => { const n = e.querySelector(q); n.title = on ? '還原' : t; n.ariaLabel = n.title; n.setAttribute('aria-pressed', on); n.firstChild.firstChild.setAttribute('d', on ? 'M9 5h10v10M5 9h10v10H5z' : d) }; b('.wx', m==='max', '放大', 'M5 5h14v14H5z'); b('.wn', m==='min', '縮小成標題列', 'M6 18h12'); if(!e.hidden){ winPut(k); if(k==='ask') $('asklog').scrollTop = 1e6 } }
+for(const k of ['dv','ask']){
+  const e = $(k), c = e.classList; e.querySelector('.wx').onclick = () => { winMode(k, c.contains('max') ? '' : 'max'); winView() }; e.querySelector('.wn').onclick = () => winMode(k, c.contains('min') ? '' : 'min');
+  e.querySelector('header').ondblclick = x => { if(!x.target.closest('button')){ winMode(k, c.contains('max') ? '' : 'max'); winView() } };
+  for(const g of e.querySelectorAll('.rz')) g.onpointerdown = d => { d.preventDefault(); g.setPointerCapture(d.pointerId); const r = e.getBoundingClientRect(), x0 = d.clientX, y0 = d.clientY, both = k==='dv' && !$('ask').hidden && !$('ask').dataset.moved; pref.win[k] = {...pref.win[k]};
+    g.onpointermove = m => { const o = pref.win[k]; if(!g.classList.contains('b')) o.w = Math.max(300, Math.min(innerWidth-r.left-8, r.width+m.clientX-x0)); if(!g.classList.contains('r')) o.h = Math.max(220, r.height+m.clientY-y0); winPut(k); if(both) winPut('ask') };
+    g.onpointerup = g.onpointercancel = () => { g.onpointermove = g.onpointerup = g.onpointercancel = null; savePref(); winView() } };
+}
+
 /* ---------- 針對這檔股票的討論（私人版才有，直接問 Claude） ---------- */
 const askLog = {}; let askRun = null, askFor = '';      // askLog[股票] = [{q, a, at, web, src, err}]
-const askQ = R => R.h ? ['我現在該續抱、減碼還是停損？', '什麼情況出現要改變看法？', '反彈到哪裡比較適合調節？', '這檔最大的風險是什麼？'] : ['現在適合進場嗎？要等什麼條件？', '停損和部位要怎麼設？', '基本面和技術面有沒有互相矛盾？', '這檔最大的風險是什麼？'];
+const askQ = R => R.h ? ['現在該怎麼做？', '什麼情況要改變看法？', '最大的風險是什麼？'] : ['現在適合進場嗎？', '停損和部位怎麼設？', '最大的風險是什麼？'];
 async function askShow(on){
   const A = $('ask'); if(on===!A.hidden) return; $('dvask').setAttribute('aria-pressed', on); A.hidden = !on;
-  if(!on){ if(askRun) askRun.abort(); if(dv && dv.R.P && ts.width()>1250) dvStep(dv.step); return }
-  const s = askFor = sym, r = $('dv').getBoundingClientRect(), w = A.offsetWidth; A.removeAttribute('style');
-  if(innerWidth>700){ const y = Math.min(r.top, innerHeight-460); A.style.left = Math.max(8, Math.min(r.right+8, innerWidth-w-8))+'px'; A.style.top = Math.max(8,y)+'px'; A.style.height = Math.min(720, innerHeight-Math.max(8,y)-12)+'px' }
+  if(!on){ delete A.dataset.moved; if(askRun) askRun.abort(); if(dv && dv.R.P && ts.width()>1250) dvStep(dv.step); return }
+  const s = askFor = sym; if($('dv').classList.contains('max')) winMode('dv',''); winMode('ask',''); winPut('ask');
   if(ts.width()>1250) dvStep(dv.step); $('askt').textContent = `${s}・討論`; $('askin').value = ''; askPaint();
   if(!askLog[s]){ $('asklog').replaceChildren(el('p', {className:'dvh', textContent:'正在讀取之前的討論'})); const l = await priv.chats(s); askLog[s] = askLog[s] || l; if(askFor===s && !A.hidden) askPaint() }
   if(innerWidth>700) $('askin').focus();
 }
 function askPaint(){
   const L = askLog[askFor]||[], R = dv && dv.R, box = $('asklog'); if(!R || !R.P) return;
-  box.replaceChildren(...(L.length ? [] : [el('p', {textContent:'可以直接問這檔股票。Claude 會看到這張解讀的內容、近期股價與籌碼、你的持股和研究報告。'})]), ...L.flatMap(m => [el('div', {className:'q', textContent:m.q}), askBubble(m)]));
+  box.replaceChildren(...(L.length ? [] : [el('p', {textContent:'直接問這檔股票。Claude 會先講重點，需要細節再追問。'})]), ...L.flatMap(m => [el('div', {className:'q', textContent:m.q}), askBubble(m)]));
   $('askq').replaceChildren(...(L.length ? [] : askQ(R).map(t => el('button', {type:'button', textContent:t, onclick:() => askSend(t)})))); $('askdel').hidden = !L.length; box.scrollTop = box.scrollHeight;
 }
 function askBubble(m){
-  const src = (m.src||[]).filter(x => /^https:\/\//.test(x.url)).slice(0,8);
-  return el('div', {className:'a'+(m.err?' bad':'')}, el('p', {textContent:m.err ? [m.a, m.err].filter(Boolean).join('\n\n') : m.a||'思考中'}), ...(src.length ? [el('small', {}, '來源：', ...src.flatMap((x,i) => [i?'、':'', el('a', {href:x.url, target:'_blank', rel:'noopener noreferrer', textContent:x.title||x.url})]))] : []), ...(m.at&&!m.err ? [el('small', {textContent:`${m.at}${m.web?'・有查網路，沒有帶入持股':''}`})] : []));
+  const [top, ...rest] = (m.a||'思考中').split('\n'), last = m===(askLog[askFor]||[]).at(-1), src = (m.src||[]).filter(x => /^https:\/\//.test(x.url)).slice(0,8);
+  return el('div', {className:'a'+(m.err?' bad':'')}, m.err ? el('p', {textContent:[m.a, m.err].filter(Boolean).join('\n\n')}) : el('p', {}, el('b', {textContent:top}), rest.length ? '\n'+rest.join('\n') : ''), ...(src.length ? [el('small', {}, '來源：', ...src.flatMap((x,i) => [i?'、':'', el('a', {href:x.url, target:'_blank', rel:'noopener noreferrer', textContent:x.title||x.url})]))] : []), ...(m.at&&!m.err ? [el('small', {textContent:`${m.at}${m.web?'・有查網路，沒有帶入持股':''}`})] : []), ...(last&&m.more?.length&&!m.err ? [el('div', {className:'more'}, el('small', {textContent:'想再看哪個細節？'}), ...m.more.map(t => el('button', {type:'button', textContent:t, onclick:() => askSend(t)})))] : []));
 }
 function askData(web){                   // 給 Claude 的資料；查網路時不帶持股、報告與個人規則，避免變成搜尋字詞
   const R = dv.R, z = bars.length-1, B = daily, T = R.T, day = `${dstr(B.at(-1).t)}，收盤或最新價 ${S0(R.c)}`;
@@ -1251,7 +1272,7 @@ function askData(web){                   // 給 Claude 的資料；查網路時�
 async function askSend(text){
   text = (text||'').trim(); if(!text || askRun || !dv || !dv.R.P || !askLog[askFor]) return; const s = askFor, web = $('askweb').checked, L = askLog[s], m = {q:text, a:'', web}, C = askRun = new AbortController(), data = askData(web);
   const past = L.filter(x => x.a && !x.err && (!web || x.web)).slice(-8); L.push(m); $('askin').value = ''; $('askgo').textContent = '停止'; askPaint(); const box = $('asklog'), live = () => askFor===s && !$('ask').hidden;
-  try{ const r = await priv.chat({code:code(s), data, past, q:text, web, signal:C.signal, onText(t){ m.a = t; if(!live()) return; const end = box.scrollHeight-box.scrollTop-box.clientHeight < 40; box.lastChild.firstChild.textContent = t; if(end) box.scrollTop = box.scrollHeight }}); m.a = r.text; m.src = r.src; if(r.cut) m.a += '\n\n（回答太長被截斷，可以請 Claude 接著說。）' }
+  try{ const r = await priv.chat({code:code(s), data, past, q:text, web, signal:C.signal, onText(t){ m.a = t; if(!live()) return; const end = box.scrollHeight-box.scrollTop-box.clientHeight < 40; box.lastChild.replaceWith(askBubble(m)); if(end) box.scrollTop = box.scrollHeight }}); m.a = r.text; m.src = r.src; m.more = r.more; if(r.cut) m.a += '\n\n（回答太長被截斷，可以請 Claude 接著說。）' }
   catch(e){ m.a = e.text||m.a; m.err = C.signal.aborted ? '已停止。' : e.message }
   m.at = twNow().toISOString().slice(0,16).replace('T',' '); askRun = null; $('askgo').textContent = '送出'; if(live()) askPaint(); if(m.a) priv.saveChats(s, L.filter(x => x.a).slice(-30));
 }
@@ -1554,10 +1575,10 @@ function openPop(k){ if(k==='sub' && dv && dv.step) dvStep(0);   // 參數面板
 }
 for(const b of document.querySelectorAll('[data-pop]')) b.onclick = () => openPop(b.getAttribute('aria-expanded')==='true' ? null : b.dataset.pop);
 for(const b of document.querySelectorAll('[data-x]')) b.onclick = () => openPop(null);
-addEventListener('resize', () => { openPop(null); placeBar() });
+addEventListener('resize', () => { openPop(null); placeBar(); for(const k of ['dv','ask']) if(!$(k).hidden) winPut(k) });
 for(const h of document.querySelectorAll('.pop header')) h.onpointerdown = e => {   // 拖標題列移開面板
-  if(e.target.closest('button')) return; const p = h.parentElement, dx = e.clientX-p.offsetLeft, dy = e.clientY-p.offsetTop; h.setPointerCapture(e.pointerId);
-  h.onpointermove = m => { p.style.left = Math.max(8-p.offsetWidth/2, Math.min(innerWidth-p.offsetWidth/2, m.clientX-dx))+'px'; p.style.top = Math.max(4, Math.min(innerHeight-50, m.clientY-dy))+'px' };
+  if(e.target.closest('button') || h.parentElement.classList.contains('max')) return; const p = h.parentElement, dx = e.clientX-p.offsetLeft, dy = e.clientY-p.offsetTop; h.setPointerCapture(e.pointerId);
+  h.onpointermove = m => { p.dataset.moved = 1; p.style.left = Math.max(8-p.offsetWidth/2, Math.min(innerWidth-p.offsetWidth/2, m.clientX-dx))+'px'; p.style.top = Math.max(4, Math.min(innerHeight-50, m.clientY-dy))+'px' };
   h.onpointerup = h.onpointercancel = () => { h.onpointermove = null };
 };
 $('hideall').onclick = e => { hideAll = !hideAll; sel = null; e.target.setAttribute('aria-pressed', hideAll); ui(); poke() };
