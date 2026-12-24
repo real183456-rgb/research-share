@@ -335,7 +335,7 @@ function paintSnap(ctx, W){
 let poke = () => {};
 candle.attachPrimitive({
   attached(p){ poke = p.requestUpdate }, detached(){}, updateAllViews(){},
-  paneViews: () => [{zOrder:() => 'bottom', renderer:() => ({draw:t => t.useMediaCoordinateSpace(s => paintVPBack(s.context, s.mediaSize.width))})}, {zOrder:() => 'top', renderer:() => ({draw:t => t.useMediaCoordinateSpace(s => { paintVPLines(s.context, s.mediaSize.width); paint(s.context, s.mediaSize.width, s.mediaSize.height); paintPV(s.context, s.mediaSize.width); paintSnap(s.context, s.mediaSize.width); $('bar').classList.toggle('busy', !!(drag && drag.moved)); onPaint && onPaint(); layoutTick() })})}],
+  paneViews: () => [{zOrder:() => 'bottom', renderer:() => ({draw:t => t.useMediaCoordinateSpace(s => paintVPBack(s.context, s.mediaSize.width))})}, {zOrder:() => 'top', renderer:() => ({draw:t => t.useMediaCoordinateSpace(s => { paintVPLines(s.context, s.mediaSize.width); paint(s.context, s.mediaSize.width, s.mediaSize.height); paintPV(s.context, s.mediaSize.width); paintDV(s.context, s.mediaSize.width); paintSnap(s.context, s.mediaSize.width); $('bar').classList.toggle('busy', !!(drag && drag.moved)); onPaint && onPaint(); layoutTick() })})}],
   priceAxisViews: () => hideAll ? [] : items.filter(d => d.type==='hline' && !d.hide).map(d => ({coordinate:() => yAt(d.pts[0].p) ?? -99, text:() => fmt(d.pts[0].p), textColor:() => '#fff', backColor:() => d.color}))
 });
 
@@ -430,7 +430,7 @@ addEventListener('pointerup', up);
 addEventListener('pointercancel', () => { lockPan(false); vdrag = null; if(drag&&drag.moved){ items = JSON.parse(drag.snap) } drag = down = null; if(draft&&draft.type==='brush') draft = null; poke() });
 addEventListener('keydown', e => {
   if($('dlg').open) return; const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
-  if(e.key==='Escape'){ if(vdrag){ vdrag = null; lockPan(false) } else if(document.querySelector('.pop:not([hidden])')) openPop(null); else if(draft) draft = null; else if(tool!=='cursor') setTool('cursor'); else sel = null; ui(); hint(); poke(); return }
+  if(e.key==='Escape'){ if(vdrag){ vdrag = null; lockPan(false) } else if(document.querySelector('.pop:not([hidden]):not(#dv)')) openPop(null); else if(dv) dvClose(); else if(draft) draft = null; else if(tool!=='cursor') setTool('cursor'); else sel = null; ui(); hint(); poke(); return }
   if(typing) return;
   if((e.key==='Delete'||e.key==='Backspace') && sel){ e.preventDefault(); removeItem(sel) }
   if(e.ctrlKey||e.metaKey){ const k = e.key.toLowerCase(); if(k==='z'){ e.preventDefault(); e.shiftKey?redo():undo() } if(k==='y'){ e.preventDefault(); redo() } }
@@ -617,7 +617,7 @@ function show(){
   const n = Math.min(bars.length, Math.max(50, Math.round(ts.width()/7))); ts.setVisibleLogicalRange({from:bars.length-n, to:bars.length+Math.max(6,Math.round(n*(pref.pv.on?.24:.12)))}); legend(); ui(); poke();
 }
 function load(s){
-  if(s!==DEMO && !syms().includes(s)) s = DEMO;
+  dvClose(); if(s!==DEMO && !syms().includes(s)) s = DEMO;
   if(chipSym!==s){ chips = {d:{}}; chipMsg = ''; chipSym = null }     // 不沿用上一檔的籌碼
   sym = pref.sym = s; savePref(); daily = s===DEMO ? demo() : (store.get('bars:'+s, []).map(([t,o,h,l,c,v]) => ({t,o,h,l,c,v})));
   const o = store.get('draw:'+s, null); items = o ? o.items : []; meta = o ? {updated:o.updated, base:o.base, dirty:o.dirty} : {};
@@ -811,7 +811,7 @@ const per = (v, c) => typeof v==='function' ? v(c) : v;
 if(pref.sub.v!==2){ for(const x of pref.sub.list){ delete x.style; delete x.view } pref.sub.v = 2 }     // 舊設定改用柱狀加折線
 function buildSubs(){                 // 設定改變時重建附圖窗格
   for(const x of subS) for(const s of x.S) chart.removeSeries(s); while(chart.panes().length > 1) chart.removePane(chart.panes().length-1); subS = [];
-  if(pref.sub.on) pref.sub.list.forEach((o,i) => { const D = SUBS[o.k], c = subCfg(o), u = per(D.u,c), f = subFmt(u), L = D.src ? chipParts(D,c) : per(D.L,c).map(l => [l[0],l[1],l[2]||'line',l[3]||'right',l[4]||0]), S = [], two = L.some(l => l[3]==='ov');
+  subList().forEach((o,i) => { const D = SUBS[o.k], c = subCfg(o), u = per(D.u,c), f = subFmt(u), L = D.src ? chipParts(D,c) : per(D.L,c).map(l => [l[0],l[1],l[2]||'line',l[3]||'right',l[4]||0]), S = [], two = L.some(l => l[3]==='ov');
     for(const q of L.map((l,n) => n).sort((a,b) => (L[b][2]==='hist')-(L[a][2]==='hist'))){ const [,col,ty,sc] = L[q], one = q===0 && (D.src || L.length===1);   // 柱狀先畫，折線疊在上面
       const s = S[q] = chart.addSeries(ty==='hist' ? LC.HistogramSeries : LC.LineSeries, {...(ty==='hist' ? {color:col, priceLineVisible:false} : lineOpt(col, D.src||q===0&&L.length<3 ? 2 : 1)), lastValueVisible:!!one, priceScaleId:sc==='ov'?'ov':'right', priceFormat:{type:'custom', formatter:f, minMove:u==='r'?.001:.01}}, i+1);
       s.priceScale().applyOptions({scaleMargins:two && ty==='hist' ? {top:.34,bottom:.04} : {top:.24,bottom:.08}, borderVisible:false}) }
@@ -838,11 +838,11 @@ function subLegend(){
     const e = el('div', {className:'sl'}, el('b', {textContent:D.n+(ps?`(${ps})`:'')}), ...v.map(([s,c]) => { const q = el('span', {textContent:s}); q.style.color = c; return q }));
     if(x.none) e.append(el('em', {textContent:sym===DEMO ? '示範資料沒有籌碼' : D.g==='imp' ? '尚無資料，請按參數圖示匯入' : chipMsg || (chipFetch ? '載入中' : '網頁版不能自動抓取，請用電腦版或匯入')}));
     else if(D.g==='auto' && chipMsg) e.append(el('em', {textContent:chipMsg}));
-    e.append(b('附圖參數','M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0', () => openPop('sub')), ...(n ? [b('往上移','M6 14l6-6 6 6',() => mv(n,-1))] : []), ...(n<subS.length-1 ? [b('往下移','M6 10l6 6 6-6',() => mv(n,1))] : []), b('關閉附圖','M7 7l10 10M17 7L7 17', () => { pref.sub.list.splice(n,1); savePref(); buildSubs() }));
+    if(!(dv && dv.step)) e.append(b('附圖參數','M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0', () => openPop('sub')), ...(n ? [b('往上移','M6 14l6-6 6 6',() => mv(n,-1))] : []), ...(n<subS.length-1 ? [b('往下移','M6 10l6 6 6-6',() => mv(n,1))] : []), b('關閉附圖','M7 7l10 10M17 7L7 17', () => { pref.sub.list.splice(n,1); savePref(); buildSubs() }));
     e.style.top = y+3+'px'; return e }));
 }
 addEventListener('pointerup', () => setTimeout(() => {   // 記住拖曳分隔線後的高度比例
-  const P = chart.panes(); if(P.length!==subS.length+1 || !subS.length) return; const h = P[0].getHeight(); let ch = false; subS.forEach((x,i) => { const r = +(P[i+1].getHeight()/h).toFixed(3); if(Math.abs(r-(x.c.h||.24)) > .012){ x.o.h = x.c.h = r; ch = true } }); if(ch) savePref(); subLegend(); poke();
+  const P = chart.panes(); if(P.length!==subS.length+1 || !subS.length) return; const h = P[0].getHeight(); let ch = false; subS.forEach((x,i) => { const r = +(P[i+1].getHeight()/h).toFixed(3); if(Math.abs(r-(x.c.h||.24)) > .012){ x.o.h = x.c.h = r; ch = true } }); if(ch && !(dv && dv.step)) savePref(); subLegend(); poke();
 }, 60));
 
 /* ---------- 指標參數介面 ---------- */
@@ -869,7 +869,7 @@ function subUi(){
       out.push(row) } }
   $('sublist').replaceChildren(...out);
 }
-$('sub').onclick = () => { if(!pref.sub.list.length) return openPop('sub'); pref.sub.on = !pref.sub.on; savePref(); buildSubs(); loadChips(sym) };
+$('sub').onclick = () => { if(dv && dv.step) dvClose(); if(!pref.sub.list.length) return openPop('sub'); pref.sub.on = !pref.sub.on; savePref(); buildSubs(); loadChips(sym) };
 $('ck').replaceChildren(...Object.entries(SUBS).filter(([,D]) => D.src && !D.rate).sort((a,b) => (b[1].g==='imp')-(a[1].g==='imp')).map(([k,D]) => el('option', {value:k, textContent:D.n})));
 function parseChip(text, D){          // 需有日期欄；數值欄優先找名稱相符的欄位，否則取日期後第一個數字欄
   let vc = -1, dc = 0; const out = {}; let n = 0;
@@ -884,6 +884,132 @@ $('cgo').onclick = async () => {
   if(!r.n) return $('cerr').textContent = '找不到「日期」和數值，請確認第一欄是日期。';
   chips.d[D.src] = {...chips.d[D.src], ...r.out}; chipSym = sym; await chipPut(sym, chips); if(!pref.sub.list.some(x => x.k===k)) pref.sub.list.push({k}); pref.sub.on = true; savePref(); buildSubs(); $('cfile').value = ''; $('cpaste').value = ''; $('cerr').textContent = `已匯入 ${sym} 的${D.n} ${r.n} 筆。`;
 };
+
+/* ---------- A/D 背離分析：判斷 ---------- */
+// 一律用日線。轉折＝左 5 根、右 3 根內的最低（高）點；前後兩個轉折相隔 8～60 根；A/D 差距要超過 1 天均量才算背離
+const DV = {L:5, R:3, near:8, far:60, back:40, adx:30};
+function dvSeries(){
+  const c = bars.map(b => b.c), v = bars.map(b => b.v/1000), [ad] = adCalc({mode:'ad', n:20, gap:1}), [pdi,mdi,adx] = dmi({n:14}); let q = 0;
+  const tr = bars.map((b,i) => i ? Math.max(b.h-b.l, Math.abs(b.h-bars[i-1].c), Math.abs(b.l-bars[i-1].c)) : b.h-b.l);
+  return {ad, obv:bars.map((b,i) => q += i ? Math.sign(b.c-bars[i-1].c)*v[i] : 0), pdi, mdi, adx, m20:sma(c,20), v20:sma(v,20), atr:sma(tr,14)};
+}
+function dvPivots(z, up){              // 到第 z 根為止看得到的轉折；最後 3 根創新低（高）時列為「形成中」
+  const g = i => up ? -bars[i].h : bars[i].l, out = [];
+  for(let i = Math.max(DV.L, z-DV.back-DV.far-5); i <= z; i++){
+    let ok = true; for(let k = i-DV.L; k <= Math.min(z, i+DV.R) && ok; k++) if(k!==i && (k<i ? g(k)<=g(i) : g(k)<g(i))) ok = false;
+    if(ok) out.push({i, p:up ? bars[i].h : bars[i].l, forming:i+DV.R > z});
+  }
+  return out;
+}
+function dvFind(S, z, up){             // up：頂背離；否則底背離。回傳最近一組，valid 表示之後收盤沒有再破（過）那個轉折
+  const P = dvPivots(z, up), s = up ? -1 : 1; let first = null;
+  for(const b of P.filter(p => p.i >= z-DV.back).reverse()){
+    const A = P.filter(p => p.i<=b.i-DV.near && p.i>=b.i-DV.far); if(!A.length) continue;
+    const a = A.reduce((x,y) => (y.p-x.p)*s <= 0 ? y : x), one = S.v20[b.i]||1, r = {up, a, b, beyond:(a.p-b.p)*s > 0, ad:(S.ad[b.i]-S.ad[a.i])*s/one, obv:(S.obv[b.i]-S.obv[a.i])*s/one};
+    r.div = r.beyond && r.ad >= 1; r.valid = r.div; if(r.div) for(let k = b.i+1; k <= z; k++) if((bars[k].c-b.p)*s < 0) r.valid = false;
+    if(r.div) return r; if(!first || r.beyond && !first.beyond) first = r;      // 沒有背離時，優先回報最接近背離的一組
+  }
+  return first;
+}
+function dvTurn(S, z, f){              // K 線確認：收盤站回月線，且越過轉折那天的另一端；頂背離相反
+  const s = f.up ? -1 : 1, k = f.up ? bars[f.b.i].l : bars[f.b.i].h, c = bars[z].c; return {k, m:S.m20[z], a:(c-k)*s > 0, b:(c-S.m20[z])*s > 0};
+}
+const DVS = {up:'過去 5 年 250 檔台股出現 2,121 次頂背離：之後 20 日上漲機率 48%，平常是 49%，平均還比同期其他股票多漲 1.0%。所以頂背離只適合用來停止追價，不能單獨當賣出理由。',
+  dn:'過去 5 年 250 檔台股出現 480 次底背離：之後 20 日上漲機率 53%，平常是 49%，但平均比同期其他股票少漲 0.8%，差距可能只是運氣。等 K 線轉強且 OBV 同步時（151 次）平均多漲 0.8%，也還不算明顯。所以底背離只當線索，不能單獨當買進理由。'};
+const dvN = v => (v>0?'+':'')+subFmt('張')(v)+' 張', dvD = i => dstr(bars[i].t).slice(5).replace('-','/');
+function dvSum(k, from, to){ const m = chips.d[k]; if(!m) return null; let s = 0, n = 0; for(let i = from; i <= to; i++){ const v = m[bars[i].t]; if(v!=null){ s += v; n++ } } return n ? s : null }
+function dvLast(k, i){ const m = chips.d[k]; if(!m) return null; for(let j = i; j > i-8 && j >= 0; j--) if(m[bars[j].t]!=null) return {v:m[bars[j].t], i:j}; return null }
+function dvAnalyse(){                  // 結論與七個步驟；st：1 支持、0 中性、-1 不支持、null 沒有資料
+  const z = bars.length-1; if(z < 80) return {err:'日線不到 80 根，資料太短，無法判斷。'}; if(!bars.some(b => b.v>0)) return {err:'這檔資料沒有成交量，無法計算 A/D。'};
+  const S = dvSeries(), F = [dvFind(S,z,false), dvFind(S,z,true)], rank = f => !f ? -1 : f.valid ? 1e6+f.b.i : f.div ? 1e3+f.b.i/1e4 : (f.beyond ? 1 : 0)+f.b.i/1e5, f = rank(F[0]) >= rank(F[1]) ? F[0] : F[1], g = f===F[0] ? F[1] : F[0];
+  if(!f) return {err:'最近 60 個交易日沒有兩個可以比較的轉折點。'};
+  const {up, a, b} = f, on = f.div, s = up ? -1 : 1, W = up ? '高點' : '低點', T = up ? '頂背離' : '底背離', hi = up ? '更高' : '更低', c = bars[z].c, A = S.atr[z], P = [], sup = on ? '，支持'+T : '', add = (k, t, st, look, now, why) => P.push({k, t, st, look, now, why});
+  const lv = pullLevels(bars, pref.pv).lv, tv = dvTurn(S,z,f), near = lv && (up ? [['Avg POC',lv.poc],['Avg VAH',lv.vah],['Hi VAH',lv.hi]] : [['Avg POC',lv.poc],['Avg VAL',lv.val],['Lo VAL',lv.lo]]).map(([n,p]) => ({n, p:tick(p), d:Math.abs(p-b.p)})).sort((x,y) => x.d-y.d)[0];
+  add('loc', '價格在不在關鍵位置', !near ? null : near.d<=A ? 1 : 0, `先看${W}有沒有落在成交量大的價位附近。${up?'上方':'下方'}的 POC、${up?'VAH':'VAL'} 是很多人成交過的地方，比較容易出現${up?'賣壓':'承接'}。`,
+    near ? `${dvD(b.i)} 的${W} ${fmt(b.p)}，離最近的 ${near.n} ${fmt(near.p)} 有 ${fmt(rp(near.d))} 元；最近每天平均波動約 ${fmt(rp(A))} 元。` : '找不到足夠的轉折低點，算不出成交密集區。',
+    !near ? '這一步先略過。' : near.d<=A ? '距離在一天的正常波動以內，算在關鍵價位'+(on?'，背離比較值得看。':'。') : '離關鍵價位有一段距離'+(on?'，這個背離的參考價值要打折。':'。'));
+  const da = S.ad[b.i]-S.ad[a.i], dob = S.obv[b.i]-S.obv[a.i], one = S.v20[b.i], cmp = (v, r) => Math.abs(r)<1 ? '幾乎沒變' : v>0 ? '上升' : '下降';
+  add('ad', 'A/D 有沒有和股價背離', on ? 1 : -1, `比較最近兩個主要${W}。股價創${hi}的${W}，A/D 卻沒有跟著${up?'創高':'破底'}，就是${T}，代表${up?'上漲時收盤越來越收不到高點':'下跌時收盤位置在改善'}。`,
+    `股價${W}：${dvD(a.i)} ${fmt(a.p)}，${dvD(b.i)} ${fmt(b.p)}（${b.p>a.p?'較高':b.p<a.p?'較低':'相同'}）。A/D 同期間${da>0?'上升':'下降'} ${subFmt('張')(Math.abs(da))} 張，約 ${Math.abs(da/one).toFixed(1)} 天的均量。`,
+    !on ? (!f.beyond ? `股價沒有創${hi}的${W}，所以不算${T}。` : `股價創了${hi}的${W}，${f.ad>0?`A/D 雖然${up?'降低':'墊高'}，但差距不到一天均量，太小，不算背離。`:'A/D 也往同一個方向走，沒有背離。'}`) : `股價創${hi}的${W}，A/D 反而${up?'降低':'墊高'}，${T}成立${b.forming?'，但這個轉折還不滿 3 天，尚未確認':''}。${f.valid?'':`不過之後收盤又${up?'突破':'跌破'}這個${W}，背離已經失效。`}`);
+  add('obv', 'OBV 有沒有一起轉向', f.obv>=1 ? 1 : f.obv<=-1 ? -1 : 0, `OBV 只看當天漲或跌，算法和 A/D 不同。兩個都${up?'轉弱':'轉強'}比較可信，只有一個就先觀察。`,
+    `同樣兩個${W}之間，OBV ${cmp(dob,f.obv)}（${dvN(dob)}）。`, f.obv>=1 ? `OBV ${up?'走弱':'走強'}${sup}。` : f.obv<=-1 ? `OBV ${up?'走強':'走弱'}${on?`，沒有和 A/D 同步，不支持${T}`:''}。` : 'OBV 差距太小，看不出方向。');
+  const fi = dvSum('fi',a.i+1,z), it = dvSum('it',a.i+1,z), inst = fi==null&&it==null ? null : (fi||0)+(it||0), days = z-a.i, big = inst==null ? 0 : Math.abs(inst)/S.v20[z], i5 = inst==null ? null : (dvSum('fi',z-4,z)||0)+(dvSum('it',z-4,z)||0);
+  add('inst', '法人有沒有真的在'+(up?'賣':'買'), inst==null ? null : big<1 ? 0 : inst*s>0 ? 1 : -1, `A/D 是用價格和成交量推估，不知道是誰在買賣。所以要對照外資和投信，看是否真的有大資金在${up?'賣':'買'}。`,
+    inst==null ? '還沒有外資、投信資料。' : `從 ${dvD(a.i)} 之後到現在 ${days} 天，外資 ${dvN(fi||0)}、投信 ${dvN(it||0)}，合計 ${dvN(inst)}；其中最近 5 天 ${dvN(i5)}。`,
+    inst==null ? '這一步沒有資料，不列入判斷。' : big<1 ? '合計不到一天的均量，法人沒有明顯方向。' : inst*s>0 ? `法人${up?'賣超':'買超'}${sup}。` : `法人整段是${up?'買超':'賣超'}${on?`，和${T}方向相反`:''}。`+(i5*s>0?`最近 5 天已轉為${up?'賣超':'買超'}，可以繼續追蹤。`:''));
+  const m0 = dvLast('mb',a.i), m1 = dvLast('mb',z), mg = m0&&m1&&m0.v>0 ? (m1.v/m0.v-1)*100 : null, ms = mg==null ? null : up ? (mg>=3?1:mg<=-3?-1:0) : (mg<=-3?1:mg>=3?-1:0);
+  add('margin', '融資是增加還是減少', ms, `融資多半是散戶借錢買股票。${up?'股價在高檔、A/D 轉弱，融資卻增加，代表籌碼可能轉到散戶手上。':'A/D 上升而融資減少，籌碼通常較乾淨；兩個一起增加，就要小心只是散戶追價。'}`,
+    mg==null ? '還沒有融資資料，或這檔不能融資。' : `融資餘額從 ${dvD(m0.i)} 的 ${subFmt('張')(m0.v)} 張，變成 ${dvD(m1.i)} 的 ${subFmt('張')(m1.v)} 張（${pct(mg)}）。`,
+    ms==null ? '這一步沒有資料，不列入判斷。' : ms>0 ? (up?`融資增加${sup}。`:'融資減少，籌碼較乾淨。') : ms<0 ? (up?'融資減少，籌碼沒有惡化。':'融資增加，要小心是散戶在接。') : '變化不到 3%，影響不大。');
+  const ax = S.adx[z], pd = S.pdi[z], md = S.mdi[z], ag = (md-pd)*s>0;
+  add('adx', '原本的趨勢會不會太強', ax>=DV.adx&&ag ? -1 : !ag||ax<20 ? 1 : 0, `ADX 看趨勢強弱，+DI 和 -DI 看方向。原本的${up?'漲勢':'跌勢'}還很強時，背離容易失敗。`,
+    `ADX ${ax.toFixed(1)}，+DI ${pd.toFixed(1)}，-DI ${md.toFixed(1)}，目前${pd>=md?'多方':'空方'}較強。`, ax>=DV.adx&&ag ? `ADX 超過 ${DV.adx}，${up?'漲勢':'跌勢'}仍然很強，不適合急著${up?'放空或猜頭':'猜底'}。` : !ag ? `目前${up?'空方':'多方'}較強${on?'，原本的趨勢已經減弱':''}。` : ax<20 ? '原本的趨勢不強，背離比較有機會發揮。' : `${up?'漲勢':'跌勢'}還在，但不算很強。`);
+  const tn = tv.a&&tv.b ? 1 : tv.a||tv.b ? 0 : -1, k1 = Math[up?'min':'max'](tv.k, tv.m);
+  add('turn', `K 線有沒有真的轉${up?'弱':'強'}`, tn, `前面都是線索，最後要等價格自己確認。兩個條件：收盤${up?'跌破':'站上'}月線（20 日均線），也${up?'跌破':'越過'}${W}那天 K 棒的${up?'最低':'最高'}價。`,
+    `收盤 ${fmt(c)}。月線 ${fmt(rp(tv.m))}（${tv.b?'已':'未'}${up?'跌破':'站上'}），${dvD(b.i)} 的${up?'最低':'最高'}價 ${fmt(tv.k)}（${tv.a?'已':'未'}${up?'跌破':'越過'}）。`, tn>0 ? `兩個條件都成立，價格已經轉${up?'弱':'強'}。` : tn===0 ? '只成立一個，還在確認中。' : `都還沒成立，價格沒有轉${up?'弱':'強'}。`);
+  const O = P.filter(p => p.k!=='ad'), yes = O.filter(p => p.st===1).length, no = O.filter(p => p.st===-1).length, have = O.filter(p => p.st!=null).length, R = {f, P, yes, no, have, T, up, z, ok:k1, bad:b.p}, X = fmt(rp(k1)), Y = fmt(b.p), tail = '其他 6 項有 '+yes+' 項支持'+(no?`、${no} 項相反`:'')+(have<6?`、${6-have} 項沒有資料`:'')+'。';
+  if(!on){ R.head = '目前沒有明顯背離'; R.sum = `最近兩個主要${W}（${dvD(a.i)}、${dvD(b.i)}）：`+P[1].why; R.act = '不需要因為 A/D 做任何動作，照你原本的規則就好。之後股價破前低而 A/D 沒破，或創新高而 A/D 沒跟上，再回來看。'; R.ok = R.bad = null }
+  else if(!f.valid){ R.head = `${T}已經失效`; R.sum = `${dvD(b.i)} 出現過${T}，但之後收盤又${up?'突破':'跌破'} ${Y}，原本的${up?'漲勢':'跌勢'}還在延續。`; R.act = up ? '這個訊號不用再理會，照你原本的規則續抱或停利。' : '不要用這個背離當買進或攤平的理由，等下一個低點再重新判斷。'; R.ok = R.bad = null }
+  else if(up){ R.head = tn>0 ? '頂背離，價格也轉弱' : '頂背離，但價格還沒轉弱'; R.sum = `${b.forming?'高點還不滿 3 天，尚未確認。':''}${tail}`; R.act = tn>0 ? `先不要加碼。要不要減碼，看你原本的減碼規則有沒有觸發。收盤站回 ${Y} 以上，背離就失效。` : `先不要追價或加碼，但不必只因為這個訊號賣出。收盤跌破 ${X} 才算轉弱；收盤突破 ${Y}，背離就失效。` }
+  else { const good = tn>0 && yes>=4 && no<=1 && P[2].st===1; R.head = good ? '底背離，條件較完整' : tn>0 ? '底背離已轉強，但其他條件不足' : '底背離，但價格還沒轉強'; R.sum = `${b.forming?'低點還不滿 3 天，尚未確認。':''}${tail}`;
+    R.act = good ? `可以列入優先觀察，再用你的進場規則確認。收盤跌破 ${Y}，背離就失效。` : tn>0 ? `先觀察，不建議只靠這個訊號進場。收盤跌破 ${Y}，背離就失效。` : `先觀察，不急著進場。收盤站上 ${X} 才算轉強；跌破 ${Y}，背離就失效。` }
+  if(on && g && g.valid && f.valid) R.sum += `另外 ${dvD(g.b.i)} 也有${g.up?'頂':'底'}背離，兩個方向互相矛盾，訊號要再打折。`;
+  return R;
+}
+
+/* ---------- A/D 背離分析：結論卡與逐步導讀 ---------- */
+let dv = null;                         // {R 結果, step 0=結論 1~7=導讀 8=總結, prim 附圖標示}
+const DVP = {ad:[{k:'ad',mode:'ad',gap:1}], obv:[{k:'ad',mode:'ad',gap:1},{k:'obv'}], inst:[{k:'fi'},{k:'it'}], margin:[{k:'margin'}], adx:[{k:'dmi'}]};
+const subList = () => dv && dv.step ? (dv.step<8 && dv.R.P ? DVP[dv.R.P[dv.step-1].k] || [] : []) : pref.sub.on ? pref.sub.list : [];
+const dvMark = (q, f) => q.st==null ? ['?','沒資料','m'] : f.div ? {1:['✓','支持','ok'], 0:['–','中性','m'], '-1':['✕','不支持','no']}[q.st] :
+  q.k==='ad' ? ['–','沒有背離','m'] : q.k==='loc' ? (q.st ? ['✓','在附近','ok'] : ['–','不在附近','m']) : !q.st ? ['–','中性','m'] : (q.st>0)===!f.up ? ['▲','偏多','y'] : ['▼','偏空','n'];
+function dvShow(){
+  const R = dv.R, B = $('dvb'), s = dv.step, p = (t, c) => el('p', {textContent:t, className:c||''}), btn = (t, f, c) => el('button', {textContent:t, onclick:f, className:c||''}); $('dv').hidden = false; $('dvrun').setAttribute('aria-pressed', !s); $('dvtour').setAttribute('aria-pressed', !!s);
+  $('dvt').textContent = `${sym}・${s ? (s<8 ? `逐步解讀 ${s}／7` : '逐步解讀・總結') : 'A/D 背離分析'}`;
+  if(R.err) return B.replaceChildren(p(R.err));
+  const list = () => el('ol', {className:'dvl'}, ...R.P.map((q,i) => { const [m,t,c] = dvMark(q, R.f); return el('li', {}, el('button', {title:'看這一步的說明', onclick:() => dvStep(i+1)}, el('i', {textContent:m, className:c}), el('span', {textContent:q.t}), el('small', {textContent:t}))) }));
+  if(s && s<8){ const q = R.P[s-1], [m,t,c] = dvMark(q, R.f);
+    B.replaceChildren(el('h3', {textContent:`${s}. ${q.t}`}), el('h4', {textContent:'看什麼'}), p(q.look), el('h4', {textContent:'現在的狀況'}), p(q.now), el('div', {className:'dvr '+c}, el('b', {textContent:`${m} ${t}`}), p(q.why)),
+      el('div', {className:'row'}, btn('上一步', () => dvStep(s-1)), btn(s===7?'看總結':'下一步', () => dvStep(s+1), 'pri'), btn('回到結論', () => dvStep(0)))); }
+  else B.replaceChildren(el('h3', {textContent:R.head}), p(R.sum), el('div', {className:'dvr'}, el('b', {textContent:'建議'}), p(R.act)), list(),
+      ...(R.f.div ? [el('p', {textContent:R.up ? DVS.up : DVS.dn, className:'dvh'})] : []), p(`日線資料到 ${dstr(daily.at(-1).t)}${dv.msg?'；'+dv.msg:''}。這是依固定規則算出的解讀，買賣仍由你決定。`, 'dvh'),
+      el('div', {className:'row'}, btn(s?'再看一次步驟':'一步一步帶我看', () => dvStep(1), 'pri'), btn(s?'回到原本畫面':'關閉', s ? () => dvStep(0) : dvClose)));
+  B.scrollTop = 0;
+}
+function dvPrim(){                     // 附圖上標出同樣兩個轉折；法人、融資標出累計區間
+  if(!dv || !dv.step || dv.step>7 || !dv.R.P) return; const {a,b} = dv.R.f, key = dv.R.P[dv.step-1].k, ta = bars[a.i].t, tb = bars[b.i].t;
+  for(const x of subS){ const n = key==='inst'||key==='margin'||key==='adx', S = x.S[0], V = () => x.V[0]||[];
+    S.attachPrimitive({updateAllViews(){}, paneViews:() => [{zOrder:() => 'top', renderer:() => ({draw:t => t.useMediaCoordinateSpace(({context:q, mediaSize:M}) => { if(!dv) return; const i = idx(ta), j = idx(tb), x0 = xAt(i), x1 = xAt(j); q.save();
+      if(n){ q.fillStyle = alpha(C.acc,.1); if(key!=='adx') q.fillRect(x0, 0, xAt(bars.length-1)-x0, M.height) }
+      else { const y0 = S.priceToCoordinate(V()[i]), y1 = S.priceToCoordinate(V()[j]); if(y0!=null && y1!=null) dvLine(q, x0, y0, x1, y1) } q.restore() })})}]}) }
+}
+function dvLine(q, x0, y0, x1, y1){ q.strokeStyle = q.fillStyle = '#ff7a00'; q.lineWidth = 3; q.setLineDash([]); q.beginPath(); q.moveTo(x0,y0); q.lineTo(x1,y1); q.stroke(); for(const [x,y] of [[x0,y0],[x1,y1]]){ q.beginPath(); q.arc(x,y,5,0,7); q.fill() } }
+function paintDV(ctx, W){              // 主圖：兩個轉折的連線，以及轉強（弱）價與失效價
+  if(!dv || !dv.R.P) return; const {f, ok, bad} = dv.R, x = p => xAt(idx(dv.t[p])), y0 = yAt(f.a.p), y1 = yAt(f.b.p); if(y0==null||y1==null) return; ctx.save();
+  const k = dv.step && dv.step<8 ? dv.R.P[dv.step-1].k : ''; if(k==='inst'||k==='margin'){ ctx.fillStyle = alpha(C.acc,.08); ctx.fillRect(x(0), 0, xAt(bars.length-1)-x(0), paneH()) }
+  dvLine(ctx, x(0), y0, x(1), y1); ctx.font = '600 13px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'; ctx.textAlign = 'center';
+  const lvl = ok!=null && (!k || k==='turn'); for(const [q,p,y] of [[0,f.a.p,y0],[1,f.b.p,y1]]){ if(q && lvl) continue; const s = fmt(p), w = ctx.measureText(s).width, Y = y+(f.up?-14:24); ctx.fillStyle = alpha(C.bg,.88); ctx.fillRect(x(q)-w/2-4, Y-13, w+8, 18); ctx.fillStyle = '#ff7a00'; ctx.fillText(s, x(q), Y) }
+  if(lvl) for(const [p,t,c] of [[ok, dv.R.up?'轉弱確認':'轉強確認', dv.R.up?C.down:C.up],[bad,'背離失效',C.mute]]){ const y = yAt(p); if(y==null) continue; ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.moveTo(x(1),y); ctx.lineTo(W,y); ctx.stroke(); ctx.setLineDash([]); ctx.textAlign = 'left'; const s = `${t} ${fmt(rp(p))}`, w = ctx.measureText(s).width, X = Math.min(x(1)+12, W-w-10), up = (p===bad)===!!dv.R.up; ctx.fillStyle = alpha(C.bg,.88); ctx.fillRect(X-4, up?y-20:y+4, w+8, 18); ctx.fillStyle = c; ctx.fillText(s, X, up?y-6:y+17) }
+  ctx.restore();
+}
+function dvStep(n){
+  if(!dv || !dv.R.P) return dv && dvShow(); const was = dv.step; dv.step = n;
+  if(n && !was){ if(pref.iv!=='D' && !intraday){ dv.iv = pref.iv; pref.iv = 'D'; show() } dv.view = ts.getVisibleLogicalRange();
+    const {a} = dv.R.f, W = ts.width(), L = bars.length-1, pad = 12, room = W > 900 ? 1-450/W : .92; ts.setVisibleLogicalRange({from:Math.max(-60, L+pad-(L+pad-a.i)/room), to:L+pad}); chart.priceScale('right').applyOptions({autoScale:true}) }
+  if(n || was){ buildSubs(); dvPrim() }
+  if(!n && was) dvBack(); dvShow(); poke();
+}
+function dvBack(){ if(dv.iv){ pref.iv = dv.iv; dv.iv = null; savePref(); show() } else if(dv.view) ts.setVisibleLogicalRange(dv.view); dv.view = null }
+function dvClose(){ if(!dv) return; const was = dv.step, d = dv; if(was) dvBack(); dv = null; $('dv').hidden = true; $('dvrun').setAttribute('aria-pressed', false); $('dvtour').setAttribute('aria-pressed', false); if(was) buildSubs(); poke() }
+function dvCalc(){ const R = intraday ? {err:'背離分析只支援日線資料。'} : withDaily(sym, dvAnalyse); dv = {...dv, R, t:R.f ? [daily[R.f.a.i].t, daily[R.f.b.i].t] : null} }
+async function dvRun(tour){
+  if(dv && !!dv.step===tour) return dvClose(); if(dv) return dvStep(tour?1:0);
+  openPop(null); setTool('cursor'); const s = sym, me = dv = {step:0, R:{err:'正在讀取法人與融資資料'}}; dvShow(); $('dv').scrollTop = 0;
+  if(chipFetch && s!==DEMO){ if(chipSym!==s){ const c = await chipGet(s); if(s!==sym || dv!==me) return; if(chipSym!==s && c){ chips = c; chipSym = s } } for(let i = 0; i < 60 && chipBusyNow(); i++) await new Promise(r => setTimeout(r,250)); if(s!==sym || dv!==me) return; await chipFetch(s, ['inst','margin']) }
+  if(s!==sym || dv!==me) return; dvCalc(); dv.msg = s!==DEMO && chipMsg ? chipMsg : ''; if(tour && dv.R.P) dvStep(1); else { dvShow(); poke() }
+}
+$('dvrun').onclick = () => dvRun(false); $('dvtour').onclick = () => dvRun(true); $('dvx').onclick = dvClose;
 
 /* ---------- 自動行情與到價提醒 ---------- */
 const twNow = () => new Date(Date.now()+8*3600e3), ymd = d => d.toISOString().slice(0,10), utc = s => Date.parse(s+'T00:00:00Z')/1000;
@@ -916,7 +1042,7 @@ function merge(s, rows){
   if(!n) return show();
   candle.setData(bars.map(b => ({time:b.t, open:b.o, high:b.h, low:b.l, close:b.c}))); drawVol();
   if(r){ const k = r.to > n-1 ? bars.length-n : 0; ts.setVisibleLogicalRange({from:r.from+k, to:r.to+k}) }
-  legend(); if(!drag && !draft) ui(); poke();
+  legend(); if(dv && dv.R.P && !dv.step){ dvCalc(); dvShow() } if(!drag && !draft) ui(); poke();
 }
 async function history(s){
   const c = code(s); if(!c || !ready) return false; const b = store.get('bars:'+s, []), last = b.length ? b.at(-1)[0] : 0;
@@ -957,7 +1083,7 @@ const drawLog = () => $('alog').replaceChildren(...store.get('alog', []).slice(0
 const CH = {margin:j => ({mb:j.map(x => [x.date,x.MarginPurchaseTodayBalance]), sb:j.map(x => [x.date,x.ShortSaleTodayBalance])}),
   sbl:j => ({lb:j.map(x => [x.date,x.SBLShortSalesCurrentDayBalance/1000]), ls:j.map(x => [x.date,x.SBLShortSalesShortSales/1000])}), dt:j => ({dt:j.map(x => [x.date,x.Volume/1000])}),
   inst:j => ({fi:j.filter(x => x.name==='Foreign_Investor').map(x => [x.date,(x.buy-x.sell)/1000]), it:j.filter(x => x.name==='Investment_Trust').map(x => [x.date,(x.buy-x.sell)/1000])})};
-let chipBusy = '';
+let chipBusy = ''; const chipBusyNow = () => chipBusy===sym;
 chipFetch = async (s, need) => {        // FinMind 盤後籌碼，只補抓缺的日期，一小時內不重複查
   const c = code(s), z = bars.length && daily[0]; if(!c || !z || chipBusy===s) return; chipBusy = s;
   try{
@@ -1019,7 +1145,7 @@ $('keydel').onclick = async () => { try{ await api('key', {method:'POST', body:'
 
 /* ---------- 上方按鈕 ---------- */
 $('sym').onchange = e => { if(!daily.length && sym!==DEMO){} load(e.target.value) };
-$('iv').onclick = e => { const v = e.target.dataset.v; if(v && !e.target.disabled){ pref.iv = v; savePref(); show() } };
+$('iv').onclick = e => { if(dv && dv.step) dvStep(0); const v = e.target.dataset.v; if(v && !e.target.disabled){ pref.iv = v; savePref(); show() } };
 const tog = (id, k, f) => { const b = $(id), s = () => { b.setAttribute('aria-pressed', !!pref[k]); f && f(pref[k]) }; b.onclick = () => { pref[k] = !pref[k]; savePref(); s() }; s() };
 tog('log','log', v => { chart.priceScale('right').applyOptions({mode:v?1:0}); poke() });
 const MAG = {strong:'磁吸：強', weak:'磁吸：弱', off:'磁吸：關'}, magUi = () => { $('magnet').textContent = MAG[pref.mag]; $('magnet').setAttribute('aria-pressed', pref.mag!=='off') };
@@ -1043,7 +1169,7 @@ $('vp-pick').onclick = pick;
 $('vp-full').onclick = () => { const o = pref.vp; if(o.src==='visible'){ if(!pref.vr[sym]) return pick(); o.src = 'range' } else o.src = 'visible'; o.on = true; savePref(); vpUi(); poke() };
 for(const k of ['rows','va','mode','side','w']) $('vp-'+k).onchange = e => { const v = e.target.value; pref.vp[k==='w'&&pref.vp.src==='range' ? 'rw' : k] = k==='mode'||k==='side' ? v : +v; savePref(); ui(); poke() };
 $('vp-ext').onchange = e => { pref.vp.ext = e.target.checked; savePref(); poke() }; vpUi();
-function openPop(k){                  // 參數面板貼在指標按鈕下方，一次開一個
+function openPop(k){ if(k==='sub' && dv && dv.step) dvStep(0);   // 參數面板貼在指標按鈕下方，一次開一個
   for(const b of document.querySelectorAll('[data-pop]')){
     const p = $('pop-'+b.dataset.pop), on = b.dataset.pop===k; b.setAttribute('aria-expanded', on); p.hidden = !on; if(!on) continue;
     const r = b.parentElement.getBoundingClientRect(), y = r.bottom+8; p.style.top = y+'px'; p.style.left = Math.max(8, Math.min(r.left, innerWidth-p.offsetWidth-8))+'px'; p.style.maxHeight = innerHeight-y-10+'px';
