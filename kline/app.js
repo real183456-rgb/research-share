@@ -44,6 +44,7 @@ pref.bar = pref.bar || {x:null, y:null, min:false};
 pref.ma = pref.ma || {on:true, list:[{type:'SMA',n:5,color:'#e08a00',w:1,on:true},{type:'SMA',n:20,color:'#2f8cff',w:1,on:true},{type:'SMA',n:60,color:'#d63fae',w:1,on:true}]};
 pref.bb = {on:false, n:20, k:2, color:'#7a8cff', fill:true, ...pref.bb};
 pref.sub = pref.sub || {on:true, list:[{k:'kdj'},{k:'fi'}]};
+Object.assign(pref, {iv:'D', log:false, keep:false, side:false}); pref.ma.on = pref.bb.on = pref.sub.on = false;     // 每次打開都從乾淨的日 K 開始；參數設定保留
 let chipFetch = null, onPaint = null, snap = null, sym = pref.sym, daily = [], bars = [], items = [], meta = {}, undoS = [], redoS = [];
 let tool = 'cursor', draft = null, sel = null, drag = null, hideAll = false, step = DAY, intraday = false;
 const savePref = () => store.set('pref', pref);
@@ -111,7 +112,7 @@ function toPoint(x, y, e, kind){
 }
 
 /* ---------- 成交量分布 VRVP／FRVP ---------- */
-pref.vp = {on:false, rows:50, va:70, mode:'ud', side:'left', w:30, rw:60, ext:false, src:'range', ...pref.vp};
+pref.vp = {on:false, rows:50, va:70, mode:'ud', side:'left', w:30, rw:60, ext:false, src:'range', ...pref.vp, on:false};
 pref.vr = pref.vr || {};             // 每檔股票各自記住 VRVP 區間
 let vdrag = null;
 let foreign = null; const vpCache = new Map(), POC = '#e08a00';
@@ -207,7 +208,7 @@ function pullLevels(B, o){
   const av = k => R.reduce((s,r) => s+r[k],0)/R.length;
   return {H, L:W, R, lv: R.length ? {hi:Math.max(...R.map(r => r.vah)), vah:av('vah'), poc:av('poc'), val:av('val'), lo:Math.min(...R.map(r => r.val))} : null};
 }
-pref.pv = {on:true, len:15, n:5, rows:30, va:70, each:false, avg:true, ext:true, bars:100, max:500, mark:true, cVAH:'#ff5252', cPOC:'#e6c700', cVAL:'#4caf50', cEach:'#8a8d99', ...pref.pv};
+pref.pv = {on:true, len:15, n:5, rows:30, va:70, each:false, avg:true, ext:true, bars:100, max:500, mark:true, cVAH:'#ff5252', cPOC:'#e6c700', cVAL:'#4caf50', cEach:'#8a8d99', ...pref.pv, on:false};
 let pvC = {k:null, v:null};
 function pvNow(){
   const z = bars.at(-1), o = pref.pv; if(!z) return null; const k = [sym,pref.iv,bars.length,bars[0].t,z.t,z.h,z.l,z.v,o.len,o.n,o.rows,o.va,o.max].join();
@@ -431,7 +432,7 @@ addEventListener('pointerup', up);
 addEventListener('pointercancel', () => { lockPan(false); vdrag = null; if(drag&&drag.moved){ items = JSON.parse(drag.snap) } drag = down = null; if(draft&&draft.type==='brush') draft = null; poke() });
 addEventListener('keydown', e => {
   if($('dlg').open) return; const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
-  if(e.key==='Escape'){ if(vdrag){ vdrag = null; lockPan(false) } else if(document.querySelector('.pop:not([hidden]):not(#dv)')) openPop(null); else if(dv) dvClose(); else if(draft) draft = null; else if(tool!=='cursor') setTool('cursor'); else sel = null; ui(); hint(); poke(); return }
+  if(e.key==='Escape'){ if(vdrag){ vdrag = null; lockPan(false) } else if(document.querySelector('.pop:not([hidden]):not(#dv):not(#ask)')) openPop(null); else if(!$('ask').hidden) askShow(false); else if(dv) dvClose(); else if(draft) draft = null; else if(tool!=='cursor') setTool('cursor'); else sel = null; ui(); hint(); poke(); return }
   if(typing) return;
   if((e.key==='Delete'||e.key==='Backspace') && sel){ e.preventDefault(); removeItem(sel) }
   if(e.ctrlKey||e.metaKey){ const k = e.key.toLowerCase(); if(k==='z'){ e.preventDefault(); e.shiftKey?redo():undo() } if(k==='y'){ e.preventDefault(); redo() } }
@@ -969,7 +970,7 @@ const dvMark = (q, f) => q.m ? q.m : q.st==null ? ['?','沒資料','m'] : f.div 
   q.k==='ad' ? ['–','沒有背離','m'] : q.k==='loc' ? (q.st ? ['✓','在附近','ok'] : ['–','不在附近','m']) : !q.st ? ['–','中性','m'] : (q.st>0)===!f.up ? ['▲','偏多','y'] : ['▼','偏空','n'];
 const dvPress = () => { for(const [id,k,t] of [['dvrun','dv',0],['dvtour','dv',1],['tarun','ta',0],['tatour','ta',1]]) $(id).setAttribute('aria-pressed', !!dv && (dv.kind||'dv')===k && !!dv.step===!!t) };
 function dvShow(){
-  const R = dv.R, B = $('dvb'), s = dv.step, p = (t, c) => el('p', {textContent:t, className:c||''}), btn = (t, f, c) => el('button', {textContent:t, onclick:f, className:c||''}); $('dv').hidden = false; dvPress();
+  const R = dv.R, B = $('dvb'), s = dv.step, p = (t, c) => el('p', {textContent:t, className:c||''}), btn = (t, f, c) => el('button', {textContent:t, onclick:f, className:c||''}); $('dv').hidden = false; dvPress(); $('dvask').hidden = !(priv && priv.chat && dv.kind==='ta' && R.P);
   $('dvt').textContent = `${sym}・${s ? (s<=(R.P||[]).length ? `逐步解讀 ${s}／${R.P.length}` : '逐步解讀・總結') : dv.kind==='ta' ? '盤勢解讀' : 'A/D 背離分析'}`;
   if(R.err) return B.replaceChildren(p(R.err));
   const N = R.P.length, isTa = dv.kind==='ta', list = () => el('ol', {className:'dvl'}, ...R.P.map((q,i) => { const [m,t,c] = dvMark(q, R.f); return el('li', {}, el('button', {title:'看這一步的說明', onclick:() => dvStep(i+1)}, el('i', {textContent:m, className:c}), el('span', {textContent:q.t}), el('small', {textContent:t}))) }));
@@ -1007,7 +1008,7 @@ function dvStep(n){
   if(!n && was) dvBack(); dvShow(); poke();
 }
 function dvBack(){ if(dv.iv){ pref.iv = dv.iv; dv.iv = null; savePref(); show() } else if(dv.view) ts.setVisibleLogicalRange(dv.view); dv.view = null }
-function dvClose(){ if(!dv) return; const was = dv.step; if(was || dv.kind==='ta' && dv.view) dvBack(); dv = null; $('dv').hidden = true; dvPress(); $('panel').hidden = !pref.side; if(was) buildSubs(); poke() }
+function dvClose(){ if(!dv) return; const was = dv.step; if(was || dv.kind==='ta' && dv.view) dvBack(); dv = null; $('dv').hidden = true; askShow(false); dvPress(); $('panel').hidden = !pref.side; if(was) buildSubs(); poke() }
 function dvCalc(){ const R = intraday ? {err:'背離分析只支援日線資料。'} : withDaily(sym, dv.kind==='ta' ? taAnalyse : dvAnalyse); dv = {...dv, R, t:R.f ? [daily[R.f.a.i].t, daily[R.f.b.i].t] : null} }
 async function dvRun(tour){
   if(dv && dv.kind==='ta') dvClose(); if(dv && !!dv.step===tour) return dvClose(); if(dv) return dvStep(tour?1:0);
@@ -1204,7 +1205,7 @@ function paintTA(ctx, W){
     ctx.strokeStyle = l.c; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x1-8,Math.max(0,Math.min(H,y))); ctx.lineTo(x1,Y); ctx.stroke(); ctx.fillStyle = l.c; ctx.beginPath(); ctx.roundRect(x1,Y-11,w,22,4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(s,x1+7,Y+4.5) }
   ctx.restore();
 }
-function taView(n){ const W = ts.width(), L = bars.length-1, b = Math.min(n, L), free = W>900 ? W-440-190 : W*.62; const N = b*W/Math.max(free,W*.25); ts.setVisibleLogicalRange({from:L-b-(W>900?430/W*N:0), to:L+(W>900?195:W*.36)/W*N}); chart.priceScale('right').applyOptions({autoScale:true}) }
+function taView(n){ const W = ts.width(), L = bars.length-1, b = Math.min(n, L), pad = !$('ask').hidden && W>1250 ? 850 : 430, free = W>900 ? W-pad-200 : W*.62; const N = b*W/Math.max(free,W*.25); ts.setVisibleLogicalRange({from:L-b-(W>900?pad/W*N:0), to:L+(W>900?195:W*.36)/W*N}); chart.priceScale('right').applyOptions({autoScale:true}) }
 candle.applyOptions({autoscaleInfoProvider:f => { const r = f(); if(r && r.priceRange && dv && dv.kind==='ta' && dv.R.P){ const q = r.priceRange, k = dv.step && dv.step<=dv.R.P.length ? dv.R.P[dv.step-1].k : 'plan'; for(const l of taLines(k)) if(l.p>dv.R.c*.6 && l.p<dv.R.c*1.5){ q.minValue = Math.min(q.minValue,l.p); q.maxValue = Math.max(q.maxValue,l.p) } } return r }});
 const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 async function taRun(tour){
@@ -1217,6 +1218,47 @@ async function taRun(tour){
 }
 function taKeep(){ push(); const t = bars.at(-1).t; items = [...items.filter(d => d.auto!=='ta'), ...taLines('plan').flatMap(l => l.z ? [[l.z[0],'建倉區下緣'],[l.z[1],'建倉區上緣']].map(([p,n]) => ({p,n,c:l.c})) : [l]).map(l => ({...fresh('hline',[{t,p:tick(l.p)}]), color:l.c, w:l.b?2:1, style:l.b?'solid':'dash', text:l.n, auto:'ta'}))]; changed(); hint('已存成水平線，選取後可以設到價提醒') }
 $('tarun').onclick = () => taRun(false); $('tatour').onclick = () => taRun(true);
+
+/* ---------- 針對這檔股票的討論（私人版才有，直接問 Claude） ---------- */
+const askLog = {}; let askRun = null, askFor = '';      // askLog[股票] = [{q, a, at, web, src, err}]
+const askQ = R => R.h ? ['我現在該續抱、減碼還是停損？', '什麼情況出現要改變看法？', '反彈到哪裡比較適合調節？', '這檔最大的風險是什麼？'] : ['現在適合進場嗎？要等什麼條件？', '停損和部位要怎麼設？', '基本面和技術面有沒有互相矛盾？', '這檔最大的風險是什麼？'];
+async function askShow(on){
+  const A = $('ask'); if(on===!A.hidden) return; $('dvask').setAttribute('aria-pressed', on); A.hidden = !on;
+  if(!on){ if(askRun) askRun.abort(); if(dv && dv.R.P && ts.width()>1250) dvStep(dv.step); return }
+  const s = askFor = sym, r = $('dv').getBoundingClientRect(), w = A.offsetWidth; A.removeAttribute('style');
+  if(innerWidth>700){ const y = Math.min(r.top, innerHeight-460); A.style.left = Math.max(8, Math.min(r.right+8, innerWidth-w-8))+'px'; A.style.top = Math.max(8,y)+'px'; A.style.height = Math.min(720, innerHeight-Math.max(8,y)-12)+'px' }
+  if(ts.width()>1250) dvStep(dv.step); $('askt').textContent = `${s}・討論`; $('askin').value = ''; askPaint();
+  if(!askLog[s]){ $('asklog').replaceChildren(el('p', {className:'dvh', textContent:'正在讀取之前的討論'})); const l = await priv.chats(s); askLog[s] = askLog[s] || l; if(askFor===s && !A.hidden) askPaint() }
+  if(innerWidth>700) $('askin').focus();
+}
+function askPaint(){
+  const L = askLog[askFor]||[], R = dv && dv.R, box = $('asklog'); if(!R || !R.P) return;
+  box.replaceChildren(...(L.length ? [] : [el('p', {textContent:'可以直接問這檔股票。Claude 會看到這張解讀的內容、近期股價與籌碼、你的持股和研究報告。'})]), ...L.flatMap(m => [el('div', {className:'q', textContent:m.q}), askBubble(m)]));
+  $('askq').replaceChildren(...(L.length ? [] : askQ(R).map(t => el('button', {type:'button', textContent:t, onclick:() => askSend(t)})))); $('askdel').hidden = !L.length; box.scrollTop = box.scrollHeight;
+}
+function askBubble(m){
+  const src = (m.src||[]).filter(x => /^https:\/\//.test(x.url)).slice(0,8);
+  return el('div', {className:'a'+(m.err?' bad':'')}, el('p', {textContent:m.err ? [m.a, m.err].filter(Boolean).join('\n\n') : m.a||'思考中'}), ...(src.length ? [el('small', {}, '來源：', ...src.flatMap((x,i) => [i?'、':'', el('a', {href:x.url, target:'_blank', rel:'noopener noreferrer', textContent:x.title||x.url})]))] : []), ...(m.at&&!m.err ? [el('small', {textContent:`${m.at}${m.web?'・有查網路，沒有帶入持股':''}`})] : []));
+}
+function askData(web){                   // 給 Claude 的資料；查網路時不帶持股、報告與個人規則，避免變成搜尋字詞
+  const R = dv.R, z = bars.length-1, B = daily, T = R.T, day = `${dstr(B.at(-1).t)}，收盤或最新價 ${S0(R.c)}`;
+  if(web) return `股票：${askFor}\n資料日：${day}\n技術面：${taDir(R)}；型態 ${R.pn}`;
+  const row = B.slice(-40).map((b,i,a) => { const k = z-(a.length-1-i), n = x => x==null ? '-' : Math.round(x), m = dvLast('mb', k); return [dstr(b.t), b.o, b.h, b.l, b.c, Math.round(b.v/1000), n(dvSum('fi',k,k)), n(dvSum('it',k,k)), m ? n(m.v) : '-'].join(',') }).join('\n');
+  return [`股票：${askFor}`, `資料日：${day}`, `綜合結論：${R.mix ? `${R.mix.h}。${R.mix.s}（${R.mix.p.map(q => q[0]+' '+q[1][1]).join('、')}）` : '沒有研究報告，只有技術面'}`, `技術面結論：${R.head}。${R.sum}`,
+    R.pos ? `我的持股：${R.pos.map(q => q[0]+' '+q[1]).join('；')}${R.h.sl?`；自訂停損 ${R.h.sl}`:''}` : '我沒有持有這檔', ...R.P.map((q,i) => `${i+1}. ${q.t}（${q.m[1]}）：${q.now} ${q.why}`), `操作建議：${R.act.map(a => `${a[0]}：${a[1]}。${a[3]}`).join(' ')}`,
+    R.zone ? `${R.zone.t}：${R.zone.r.map(x => x.join(' ')).join('；')}` : '', R.chk||'', `圖上價位：${taLines('plan').map(l => `${l.n} ${l.z?l.z.map(S0).join('～'):S0(l.p)}`).join('、')}`, R.note, `近 40 個交易日（日期,開,高,低,收,成交量張,外資買賣超張,投信買賣超張,融資餘額張）：\n${row}`].filter(Boolean).join('\n');
+}
+async function askSend(text){
+  text = (text||'').trim(); if(!text || askRun || !dv || !dv.R.P || !askLog[askFor]) return; const s = askFor, web = $('askweb').checked, L = askLog[s], m = {q:text, a:'', web}, C = askRun = new AbortController(), data = askData(web);
+  const past = L.filter(x => x.a && !x.err && (!web || x.web)).slice(-8); L.push(m); $('askin').value = ''; $('askgo').textContent = '停止'; askPaint(); const box = $('asklog'), live = () => askFor===s && !$('ask').hidden;
+  try{ const r = await priv.chat({code:code(s), data, past, q:text, web, signal:C.signal, onText(t){ m.a = t; if(!live()) return; const end = box.scrollHeight-box.scrollTop-box.clientHeight < 40; box.lastChild.firstChild.textContent = t; if(end) box.scrollTop = box.scrollHeight }}); m.a = r.text; m.src = r.src; if(r.cut) m.a += '\n\n（回答太長被截斷，可以請 Claude 接著說。）' }
+  catch(e){ m.a = e.text||m.a; m.err = C.signal.aborted ? '已停止。' : e.message }
+  m.at = twNow().toISOString().slice(0,16).replace('T',' '); askRun = null; $('askgo').textContent = '送出'; if(live()) askPaint(); if(m.a) priv.saveChats(s, L.filter(x => x.a).slice(-30));
+}
+$('dvask').onclick = () => askShow($('ask').hidden); $('askx').onclick = () => askShow(false);
+$('askf').onsubmit = e => { e.preventDefault(); if(askRun) askRun.abort(); else askSend($('askin').value) };
+$('askin').onkeydown = e => { if(e.key==='Enter' && !e.shiftKey && !e.isComposing && e.keyCode!==229){ e.preventDefault(); if(!askRun) askSend(e.target.value) } };
+$('askdel').onclick = () => { const b = $('askdel'); if(b.dataset.sure){ if(askRun) askRun.abort(); askLog[askFor] = []; priv.saveChats(askFor, []); askPaint() } b.dataset.sure = b.dataset.sure ? '' : '1'; b.textContent = b.dataset.sure ? '確定清除？' : '清除'; if(b.dataset.sure) setTimeout(() => { b.dataset.sure = ''; b.textContent = '清除' }, 4000) };
 
 /* ---------- 我的持股：只存在這個瀏覽器 ---------- */
 /* ---------- 私人資料：從 GitHub 私人程式庫讀持股與研究報告 ---------- */
