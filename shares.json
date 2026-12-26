@@ -1,116 +1,1160 @@
 [
  {
-  "file": "2493-20261221.html",
-  "sid": "2493",
-  "name": "揚博",
-  "date": "2026-12-21"
+  "file": "9914-research.html",
+  "sid": "9914",
+  "name": "美利達",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "8936-research.html",
+  "sid": "8936",
+  "name": "國統",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "8390-research.html",
+  "sid": "8390",
+  "name": "金益鼎",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "8383-research.html",
+  "sid": "8383",
+  "name": "千附",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "8358-research.html",
+  "sid": "8358",
+  "name": "金居",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "8299-research.html",
+  "sid": "8299",
+  "name": "群聯",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "8261-research.html",
+  "sid": "8261",
+  "name": "富鼎",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "8255-research.html",
+  "sid": "8255",
+  "name": "朋程",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "8210-research.html",
+  "sid": "8210",
+  "name": "勤誠",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "8112-research.html",
+  "sid": "8112",
+  "name": "至上",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "8050-research.html",
+  "sid": "8050",
+  "name": "廣積",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "8046-research.html",
+  "sid": "8046",
+  "name": "南電",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "8042-research.html",
+  "sid": "8042",
+  "name": "金山電",
+  "date": "2026-12-26"
  },
  {
   "file": "8033-research.html",
   "sid": "8033",
   "name": "雷虎",
-  "date": "2026-12-21"
+  "date": "2026-12-26"
+ },
+ {
+  "file": "8027-research.html",
+  "sid": "8027",
+  "name": "鈦昇",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "7861-research.html",
+  "sid": "7861",
+  "name": "貝爾威勒",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "7853-research.html",
+  "sid": "7853",
+  "name": "政美應用",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "7822-research.html",
+  "sid": "7822",
+  "name": "倍利科",
+  "date": "2026-12-26"
  },
  {
   "file": "7795-research.html",
   "sid": "7795",
   "name": "長廣",
-  "date": "2026-12-21"
+  "date": "2026-12-26"
+ },
+ {
+  "file": "7788-research.html",
+  "sid": "7788",
+  "name": "松川精密",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "7750-research.html",
+  "sid": "7750",
+  "name": "新代",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "7712-research.html",
+  "sid": "7712",
+  "name": "博盛半導體",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "7711-research.html",
+  "sid": "7711",
+  "name": "永擎",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "7610-research.html",
+  "sid": "7610",
+  "name": "聯友金屬-創",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "7402-research.html",
+  "sid": "7402",
+  "name": "邑錡",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6953-research.html",
+  "sid": "6953",
+  "name": "家碩",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6937-research.html",
+  "sid": "6937",
+  "name": "天虹",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6894-research.html",
+  "sid": "6894",
+  "name": "衛司特",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6830-research.html",
+  "sid": "6830",
+  "name": "汎銓",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6829-research.html",
+  "sid": "6829",
+  "name": "千附精密",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6826-research.html",
+  "sid": "6826",
+  "name": "和淞",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6805-research.html",
+  "sid": "6805",
+  "name": "富世達",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6770-research.html",
+  "sid": "6770",
+  "name": "力積電",
+  "date": "2026-12-26"
  },
  {
   "file": "6753-research.html",
   "sid": "6753",
   "name": "龍德造船",
-  "date": "2026-12-21"
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6664-research.html",
+  "sid": "6664",
+  "name": "群翊",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6531-research.html",
+  "sid": "6531",
+  "name": "愛普",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6515-research.html",
+  "sid": "6515",
+  "name": "穎崴",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6505-research.html",
+  "sid": "6505",
+  "name": "台塑化",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6488-research.html",
+  "sid": "6488",
+  "name": "環球晶",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6449-research.html",
+  "sid": "6449",
+  "name": "鈺邦",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6442-research.html",
+  "sid": "6442",
+  "name": "光聖",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6438-research.html",
+  "sid": "6438",
+  "name": "迅得",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6415-research.html",
+  "sid": "6415",
+  "name": "矽力-KY",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6412-research.html",
+  "sid": "6412",
+  "name": "群電",
+  "date": "2026-12-26"
  },
  {
   "file": "6285-research.html",
   "sid": "6285",
   "name": "啟碁",
-  "date": "2026-12-21"
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6278-research.html",
+  "sid": "6278",
+  "name": "台表科",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6274-research.html",
+  "sid": "6274",
+  "name": "台燿",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6271-research.html",
+  "sid": "6271",
+  "name": "同欣電",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6257-research.html",
+  "sid": "6257",
+  "name": "矽格",
+  "date": "2026-12-26"
  },
  {
   "file": "6245-research.html",
   "sid": "6245",
   "name": "立端",
-  "date": "2026-12-21"
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6239-research.html",
+  "sid": "6239",
+  "name": "力成",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6223-research.html",
+  "sid": "6223",
+  "name": "旺矽",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6213-research.html",
+  "sid": "6213",
+  "name": "聯茂",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6196-research.html",
+  "sid": "6196",
+  "name": "帆宣",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6191-research.html",
+  "sid": "6191",
+  "name": "精成科",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "6186-research.html",
+  "sid": "6186",
+  "name": "新潤",
+  "date": "2026-12-26"
  },
  {
   "file": "6179-research.html",
   "sid": "6179",
   "name": "亞通",
-  "date": "2026-12-21"
+  "date": "2026-12-26"
+ },
+ {
+  "file": "5475-research.html",
+  "sid": "5475",
+  "name": "德宏",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "5469-research.html",
+  "sid": "5469",
+  "name": "瀚宇博",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "5425-research.html",
+  "sid": "5425",
+  "name": "台半",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "5388-research.html",
+  "sid": "5388",
+  "name": "中磊",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "5347-research.html",
+  "sid": "5347",
+  "name": "世界",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "5306-research.html",
+  "sid": "5306",
+  "name": "桂盟",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "5274-research.html",
+  "sid": "5274",
+  "name": "信驊",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "5222-research.html",
+  "sid": "5222",
+  "name": "全訊",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4991-research.html",
+  "sid": "4991",
+  "name": "環宇-KY",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4979-research.html",
+  "sid": "4979",
+  "name": "華星光",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4977-research.html",
+  "sid": "4977",
+  "name": "眾達-KY",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4958-research.html",
+  "sid": "4958",
+  "name": "臻鼎-KY",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4931-research.html",
+  "sid": "4931",
+  "name": "新盛力",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4919-research.html",
+  "sid": "4919",
+  "name": "新唐",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4916-research.html",
+  "sid": "4916",
+  "name": "事欣科",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4915-research.html",
+  "sid": "4915",
+  "name": "致伸",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4904-research.html",
+  "sid": "4904",
+  "name": "遠傳",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4770-research.html",
+  "sid": "4770",
+  "name": "上品",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4585-research.html",
+  "sid": "4585",
+  "name": "達明",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4583-research.html",
+  "sid": "4583",
+  "name": "台灣精銳",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4576-research.html",
+  "sid": "4576",
+  "name": "大銀微系統",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4572-research.html",
+  "sid": "4572",
+  "name": "駐龍",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4571-research.html",
+  "sid": "4571",
+  "name": "鈞興-KY",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4541-research.html",
+  "sid": "4541",
+  "name": "晟田",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4540-research.html",
+  "sid": "4540",
+  "name": "全球傳動",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "4526-research.html",
+  "sid": "4526",
+  "name": "東台",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3718-research.html",
+  "sid": "3718",
+  "name": "中光電投控",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3715-research.html",
+  "sid": "3715",
+  "name": "定穎投控",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3711-research.html",
+  "sid": "3711",
+  "name": "日月光投控",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3706-research.html",
+  "sid": "3706",
+  "name": "神達",
+  "date": "2026-12-26"
  },
  {
   "file": "3704-research.html",
   "sid": "3704",
   "name": "合勤控",
-  "date": "2026-12-21"
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3680-research.html",
+  "sid": "3680",
+  "name": "家登",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3675-research.html",
+  "sid": "3675",
+  "name": "德微",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3665-research.html",
+  "sid": "3665",
+  "name": "貿聯-KY",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3661-research.html",
+  "sid": "3661",
+  "name": "世芯-KY",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3653-research.html",
+  "sid": "3653",
+  "name": "健策",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3596-research.html",
+  "sid": "3596",
+  "name": "智易",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3587-research.html",
+  "sid": "3587",
+  "name": "閎康",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3583-research.html",
+  "sid": "3583",
+  "name": "辛耘",
+  "date": "2026-12-26"
  },
  {
   "file": "3563-research.html",
   "sid": "3563",
   "name": "牧德",
-  "date": "2026-12-21"
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3533-research.html",
+  "sid": "3533",
+  "name": "嘉澤",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3515-research.html",
+  "sid": "3515",
+  "name": "華擎",
+  "date": "2026-12-26"
  },
  {
   "file": "3485-research.html",
   "sid": "3485",
   "name": "敘豐",
-  "date": "2026-12-21"
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3455-research.html",
+  "sid": "3455",
+  "name": "由田",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3450-research.html",
+  "sid": "3450",
+  "name": "聯鈞",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3443-research.html",
+  "sid": "3443",
+  "name": "創意",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3363-research.html",
+  "sid": "3363",
+  "name": "上詮",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3357-research.html",
+  "sid": "3357",
+  "name": "臺慶科",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3324-research.html",
+  "sid": "3324",
+  "name": "雙鴻",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3311-research.html",
+  "sid": "3311",
+  "name": "閎暉",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3260-research.html",
+  "sid": "3260",
+  "name": "威剛",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3234-research.html",
+  "sid": "3234",
+  "name": "光環",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3231-research.html",
+  "sid": "3231",
+  "name": "緯創",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3189-research.html",
+  "sid": "3189",
+  "name": "景碩",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3167-research.html",
+  "sid": "3167",
+  "name": "大量",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3163-research.html",
+  "sid": "3163",
+  "name": "波若威",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3131-research.html",
+  "sid": "3131",
+  "name": "弘塑",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3105-research.html",
+  "sid": "3105",
+  "name": "穩懋",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3090-research.html",
+  "sid": "3090",
+  "name": "日電貿",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3081-research.html",
+  "sid": "3081",
+  "name": "聯亞",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3045-research.html",
+  "sid": "3045",
+  "name": "台灣大",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3037-research.html",
+  "sid": "3037",
+  "name": "欣興",
+  "date": "2026-12-26"
  },
  {
   "file": "3036-research.html",
   "sid": "3036",
   "name": "文曄",
-  "date": "2026-12-21"
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3032-research.html",
+  "sid": "3032",
+  "name": "偉訓",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3026-research.html",
+  "sid": "3026",
+  "name": "禾伸堂",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3019-research.html",
+  "sid": "3019",
+  "name": "亞光",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3017-research.html",
+  "sid": "3017",
+  "name": "奇鋐",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3014-research.html",
+  "sid": "3014",
+  "name": "聯陽",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3013-research.html",
+  "sid": "3013",
+  "name": "晟銘電",
+  "date": "2026-12-26"
  },
  {
   "file": "3005-research.html",
   "sid": "3005",
   "name": "神基",
-  "date": "2026-12-21"
+  "date": "2026-12-26"
+ },
+ {
+  "file": "3004-research.html",
+  "sid": "3004",
+  "name": "豐達科",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2645-research.html",
+  "sid": "2645",
+  "name": "長榮航太",
+  "date": "2026-12-26"
  },
  {
   "file": "2634-research.html",
   "sid": "2634",
   "name": "漢翔",
-  "date": "2026-12-21"
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2630-research.html",
+  "sid": "2630",
+  "name": "亞航",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2618-research.html",
+  "sid": "2618",
+  "name": "長榮航",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2615-research.html",
+  "sid": "2615",
+  "name": "萬海",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2610-research.html",
+  "sid": "2610",
+  "name": "華航",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2603-research.html",
+  "sid": "2603",
+  "name": "長榮",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2548-research.html",
+  "sid": "2548",
+  "name": "華固",
+  "date": "2026-12-26"
  },
  {
   "file": "2493-research.html",
   "sid": "2493",
   "name": "揚博",
-  "date": "2026-12-21"
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2472-research.html",
+  "sid": "2472",
+  "name": "立隆電",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2467-research.html",
+  "sid": "2467",
+  "name": "志聖",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2464-research.html",
+  "sid": "2464",
+  "name": "盟立",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2455-research.html",
+  "sid": "2455",
+  "name": "全新",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2454-research.html",
+  "sid": "2454",
+  "name": "聯發科",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2441-research.html",
+  "sid": "2441",
+  "name": "超豐",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2436-research.html",
+  "sid": "2436",
+  "name": "偉詮電",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2412-research.html",
+  "sid": "2412",
+  "name": "中華電",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2408-research.html",
+  "sid": "2408",
+  "name": "南亞科",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2404-research.html",
+  "sid": "2404",
+  "name": "漢唐",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2397-research.html",
+  "sid": "2397",
+  "name": "友通",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2385-research.html",
+  "sid": "2385",
+  "name": "群光",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2383-research.html",
+  "sid": "2383",
+  "name": "台光電",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2382-research.html",
+  "sid": "2382",
+  "name": "廣達",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2379-research.html",
+  "sid": "2379",
+  "name": "瑞昱",
+  "date": "2026-12-26"
  },
  {
   "file": "2376-research.html",
   "sid": "2376",
   "name": "技嘉",
-  "date": "2026-12-21"
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2375-research.html",
+  "sid": "2375",
+  "name": "凱美",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2371-research.html",
+  "sid": "2371",
+  "name": "大同",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2368-research.html",
+  "sid": "2368",
+  "name": "金像電",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2357-research.html",
+  "sid": "2357",
+  "name": "華碩",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2351-research.html",
+  "sid": "2351",
+  "name": "順德",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2345-research.html",
+  "sid": "2345",
+  "name": "智邦",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2344-research.html",
+  "sid": "2344",
+  "name": "華邦電",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2337-research.html",
+  "sid": "2337",
+  "name": "旺宏",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2332-research.html",
+  "sid": "2332",
+  "name": "友訊",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2330-research.html",
+  "sid": "2330",
+  "name": "台積電",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2317-research.html",
+  "sid": "2317",
+  "name": "鴻海",
+  "date": "2026-12-26"
  },
  {
   "file": "2313-research.html",
   "sid": "2313",
   "name": "華通",
-  "date": "2026-12-21"
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2308-research.html",
+  "sid": "2308",
+  "name": "台達電",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2303-research.html",
+  "sid": "2303",
+  "name": "聯電",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2301-research.html",
+  "sid": "2301",
+  "name": "光寶科",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2059-research.html",
+  "sid": "2059",
+  "name": "川湖",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2049-research.html",
+  "sid": "2049",
+  "name": "上銀",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1815-research.html",
+  "sid": "1815",
+  "name": "富喬",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1802-research.html",
+  "sid": "1802",
+  "name": "台玻",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1785-research.html",
+  "sid": "1785",
+  "name": "光洋科",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1708-research.html",
+  "sid": "1708",
+  "name": "東鹼",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1615-research.html",
+  "sid": "1615",
+  "name": "大山",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1609-research.html",
+  "sid": "1609",
+  "name": "大亞",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1608-research.html",
+  "sid": "1608",
+  "name": "華榮",
+  "date": "2026-12-26"
  },
  {
   "file": "1605-research.html",
   "sid": "1605",
   "name": "華新",
-  "date": "2026-12-21"
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1597-research.html",
+  "sid": "1597",
+  "name": "直得",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1560-research.html",
+  "sid": "1560",
+  "name": "中砂",
+  "date": "2026-12-26"
  },
  {
   "file": "1519-research.html",
   "sid": "1519",
   "name": "華城",
-  "date": "2026-12-21"
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1514-research.html",
+  "sid": "1514",
+  "name": "亞力",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1513-research.html",
+  "sid": "1513",
+  "name": "中興電",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1504-research.html",
+  "sid": "1504",
+  "name": "東元",
+  "date": "2026-12-26"
  },
  {
   "file": "1503-research.html",
   "sid": "1503",
   "name": "士電",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1477-research.html",
+  "sid": "1477",
+  "name": "聚陽",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1476-research.html",
+  "sid": "1476",
+  "name": "儒鴻",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1326-research.html",
+  "sid": "1326",
+  "name": "台化",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1303-research.html",
+  "sid": "1303",
+  "name": "南亞",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1301-research.html",
+  "sid": "1301",
+  "name": "台塑",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1102-research.html",
+  "sid": "1102",
+  "name": "亞泥",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "1101-research.html",
+  "sid": "1101",
+  "name": "台泥",
+  "date": "2026-12-26"
+ },
+ {
+  "file": "2493-20261221.html",
+  "sid": "2493",
+  "name": "揚博",
   "date": "2026-12-21"
  },
  {
