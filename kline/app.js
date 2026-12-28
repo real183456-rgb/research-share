@@ -1475,7 +1475,8 @@ async function history(s){
 }
 async function quote(s){
   const c = code(s), q = await api('quote?s='+c); if(!q.date || !(q.openPrice>0) || !(q.closePrice>0)) return;
-  quoteAt[s] = q.lastUpdated ? new Date(q.lastUpdated/1000).toLocaleString('zh-TW', {timeZone:'Asia/Taipei', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false}) : q.date;
+  const old = store.get('bars:'+s, []).at(-1); if(s!==sym && old && utc(q.date)-old[0]>DAY) await history(s);   // 很久沒打開的股票先補中間的日線，免得留下缺口
+  quoteAt[s] = q.lastUpdated ? new Date(q.lastUpdated/1000).toLocaleString('zh-TW', {timeZone:'Asia/Taipei', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false})+(q.est ? '（買賣中間價）' : '') : q.date;
   merge(s, [[utc(q.date), q.openPrice, q.highPrice, q.lowPrice, q.closePrice, q.total?.tradeVolume ? q.total.tradeVolume*1000 : store.get('bars:'+s, []).findLast(b => b[0]===utc(q.date))?.[5]||0]]); check(s, q.closePrice);
 }
 function check(s, price){
@@ -1534,7 +1535,7 @@ async function pollQuotes(){
     for(const s of watch){
       const n = Date.now(); calls = calls.filter(t => n-t < 60000); if(calls.length>=45) break;
       if((due[s]||0) > n) continue; calls.push(n); due[s] = n + (isOpen() ? (s===sym?15e3:60e3) : 600e3);
-      try{ await quote(s) }catch(e){ live(e.message); if(e.code===503) return hasKey = false, due = {}; if(e.code!==404) return; continue }
+      try{ await quote(s) }catch(e){ live(e.message); if(e.retry){ due[s] = Date.now()+60e3; return } if(e.code===503) return hasKey = false, due = {}; if(e.code!==404) return; continue }
     }
     live(`${code(sym)==='TXF'?'台指期近只有盤後日盤資料':code(sym)==='TXFN'?'台指期近（含夜盤）在早上和傍晚更新，沒有盤中報價':isOpen()?'盤中，每 15 秒更新目前股票':'非交易時段，每 10 分鐘檢查一次'}。提醒中 ${count(watch)} 條。`);
   } finally { ticking = false }
