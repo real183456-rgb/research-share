@@ -638,7 +638,7 @@ function load(s){
   if(chipSym!==s){ chips = {d:{}}; chipMsg = ''; chipSym = null }     // 不沿用上一檔的籌碼
   sym = pref.sym = s; savePref(); const all = allBars(); if(asof!=null && !cut(all).length){ asof = null; hint('這檔在那一天還沒有日線，已回到最新') } daily = cut(all);
   const o = asof==null ? store.get('draw:'+s, null) : null; items = o ? o.items : []; meta = o ? {updated:o.updated, base:o.base, dirty:o.dirty} : {};
-  undoS = []; redoS = []; sel = null; draft = null; vdrag = null; fillSyms(); show(); holdUi(); if(asof!=null && intraday) return histGo(null); histUi();
+  undoS = []; redoS = []; sel = null; draft = null; vdrag = null; fillSyms(); if(ready) hashSync(); show(); holdUi(); if(asof!=null && intraday) return histGo(null); histUi();
   if(pref.vp.on && pref.vp.src==='range' && !pref.vr[vk()]) hint('VRVP：這檔股票還沒選區間，請從「VRVP」的參數面板拖曳選取');
   if(s===DEMO && !o && asof==null){ auto('sr'); auto('tl'); undoS = []; sel = null; ui() }
   loadChips(s); sync(); if(ready){ due[s] = 0; (hasKey ? history(s) : Promise.resolve()).then(pollQuotes) }
@@ -1561,12 +1561,16 @@ async function pollQuotes(){
   } finally { ticking = false }
 }
 setInterval(pollQuotes, 3000); setInterval(() => ready && loadChips(sym), 600e3);
+// 網址 #k-代號（例如 #k-2313，研究看板的按鍵用）：開啟那一檔，清單沒有就下載；切到別檔時跟著改，重新整理才不會跳回去
+const hashCode = () => { const c = (location.hash.match(/^#k-(\d{4,6}[A-Z]?|TAIEX|TXFN?)$/i)||[])[1]; return c ? c.toUpperCase() : '' };
+const fromHash = async () => { const c = hashCode(); if(!c || c===code(sym)) return; await openCode(c, 5, IX[c]); hashSync() };
+const hashSync = () => { const c = code(sym); if(ready && c && hashCode() && hashCode()!==c) try{ window.history.replaceState(null, '', '#k-'+c) }catch{} };
 async function boot(){
   if(priv) await priv.start({syms, setSyms(l){ store.set('syms', l); fillSyms() }, resync:() => ghSync(true).then(() => { if(dv && dv.kind==='ta' && dv.R.P && !dv.step) taRun(false) })});
   const hs = ghSync();
   drawLog(); const nb = $('noti'), pn = () => { nb.hidden = !window.Notification || Notification.permission!=='default' }; pn(); nb.onclick = async () => { beepReady(); await Notification.requestPermission(); pn() };
   try{ hasKey = (await api('status')).key }catch(e){ return live(e.message) }
-  ready = true; if(hasKey) await history(sym); pollQuotes();
+  ready = true; addEventListener('hashchange', fromHash); if(hashCode()) await fromHash(); if(hasKey) await history(sym); pollQuotes();
   if(priv && sym===DEMO){ await hs; const f = $('holdlist').firstChild; if(f && sym===DEMO) f.click() }     // 第一次打開直接看最大的持股
 }
 addEventListener('pointerdown', beepReady, {once:true});
