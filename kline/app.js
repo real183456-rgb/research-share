@@ -606,7 +606,16 @@ function demo(){
   return out;
 }
 const syms = () => store.get('syms', []);
-function fillSyms(){ $('sym').replaceChildren(...[...syms(), DEMO].map(s => el('option', {value:s, textContent:s})), ...Object.keys(IX).filter(c => !syms().some(s => code(s)===c)).map(c => el('option', {value:c, textContent:`${c} ${IX[c]}`}))); $('sym').value = sym }
+// 清單排序：加權指數、台指期近（含夜盤）、台指期近固定在最上面，其餘照代號數字由小到大，匯入的自訂商品和示範資料放最後
+const PIN = ['TAIEX','TXFN','TXF'], symRow = s => { const c = code(s)||''; return {s, c, n:c ? s.slice(c.length).trim() : s} };
+const symRows = () => { const A = syms().map(symRow); return [...PIN.map(c => A.find(r => r.c===c) || {s:c, c, n:IX[c]}), ...A.filter(r => r.c && !IX[r.c]).sort((a,b) => parseInt(a.c)-parseInt(b.c) || (a.c<b.c?-1:1)), ...A.filter(r => !r.c), {s:DEMO, c:'', n:DEMO}] };
+let symEdit = false;                    // 正在輸入時，背景更新不要蓋掉打到一半的字
+function fillSyms(){ if(!symEdit){ const r = symRow(sym); $('code').value = r.c; $('cname').value = $('cname').title = r.n } if(!$('symlist').hidden) symMenu(true) }
+function dropAt(ul, a){ const r = a.getBoundingClientRect(); ul.hidden = false; ul.style.top = r.bottom+4+'px'; ul.style.maxHeight = innerHeight-r.bottom-16+'px'; ul.style.left = Math.max(8, Math.min(r.left, innerWidth-ul.offsetWidth-8))+'px' }
+function symMenu(on){
+  const u = $('symlist'), top = u.scrollTop; u.hidden = !on; $('symb').setAttribute('aria-expanded', on); if(!on) return; $('nsug').hidden = true;
+  u.replaceChildren(...symRows().map((r,i) => { const b = el('button', {type:'button', onclick(){ symMenu(false); symEdit = false; r.c ? openCode(r.c, 5, r.n) : load(r.s); fillSyms() }}, ...(r.c ? [el('b', {textContent:r.c})] : []), el('span', {textContent:r.n})); if(r.s===sym || r.c && r.c===code(sym)) b.setAttribute('aria-current','true'); return el('li', {className:i===PIN.length-1?'ln':''}, b) })); dropAt(u, $('symb')); u.scrollTop = top;
+}
 function agg(){
   const d = daily.length>2 ? daily.slice(1).map((b,i) => b.t-daily[i].t).sort((a,b) => a-b)[daily.length>>1] : DAY;
   intraday = d < DAY*.8; step = intraday ? d : DAY;
@@ -1562,7 +1571,6 @@ async function boot(){
 }
 addEventListener('pointerdown', beepReady, {once:true});
 $('refresh').onclick = async () => { live('更新中'); due[sym] = 0; if(priv) hasKey = (await api('status')).key; if(hasKey) await history(sym); pollQuotes() };
-$('addb').onclick = () => { $('aerr').textContent = ''; $('code').value = $('cname').value = ''; $('nsug').hidden = true; nameList(); $('dadd').showModal(); $('code').focus() };
 $('keyb').hidden = hosted;            // 富果金鑰只給電腦版用，不放在公開網址的瀏覽器儲存空間
 $('keyb').onclick = () => { $('kerr').textContent = ''; $('akey').value = ''; $('keydel').hidden = !hasKey; $('dkey').showModal() };
 for(const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
@@ -1571,18 +1579,27 @@ const nameList = () => names ??= fetch('stocks-tw.json').then(r => r.ok ? r.json
 async function nameAuto(from){           // 代號和名稱互相帶入；名稱只打一部分時列出選項
   const A = await nameList(), c = $('code'), n = $('cname'), q = NK((from==='c'?c:n).value), set = r => { c.value = r[0]; n.value = r[1]; $('nsug').hidden = true };
   let L = []; if(from==='c'){ const x = A.find(r => r[0]===q); n.value = x ? x[1] : ''; L = q && !x ? A.filter(r => r[0].startsWith(q)) : [] } else { const x = q && A.find(r => r[2].split('|').includes(q)); c.value = x ? x[0] : ''; L = q ? A.filter(r => r[2].startsWith(q)).concat(A.filter(r => r[2].indexOf(q)>0)).filter(r => r!==x) : []; if(!x && L.length===1) c.value = L[0][0] }
-  $('nsug').replaceChildren(...L.slice(0,8).map(r => el('li', {}, el('button', {type:'button', textContent:`${r[0]} ${r[1]}`, onclick:() => { set(r); $('addgo').focus() }})))); $('nsug').hidden = !L.length; $('aerr').textContent = '';
+  $('nsug').replaceChildren(...L.slice(0,8).map(r => el('li', {}, el('button', {type:'button', textContent:`${r[0]} ${r[1]}`, onclick:() => { set(r); $('addgo').focus() }})))); if(L.length && symEdit) dropAt($('nsug'), from==='c'?c:n); else $('nsug').hidden = true;
 }
-$('code').oninput = () => nameAuto('c'); $('cname').oninput = e => { if(!e.isComposing) nameAuto('n') }; $('cname').addEventListener('compositionend', () => nameAuto('n'));
+$('code').oninput = () => { symEdit = true; nameAuto('c') }; $('cname').oninput = e => { symEdit = true; if(!e.isComposing) nameAuto('n') }; $('cname').addEventListener('compositionend', () => nameAuto('n'));
 async function addCode(c, years, n){     // 下載日線並開啟，回傳根數
   const rows = await candles(c, ymd(new Date(Date.now()-years*365*864e5))); if(!rows.length) throw Error('查不到這個代號的日線資料。');
   const nm = n || ((await nameList()).find(r => r[0]===c)||[])[1] || await nameOf(c).catch(() => ''), s = syms().find(x => code(x)===c) || (c+' '+nm).trim(); if(!syms().includes(s)) store.set('syms', [...syms(), s]);
   merge(s, rows); if(!store.get('bars:'+s)) throw Error('瀏覽器空間不足，請先移除其他商品。'); load(s); return rows.length;
 }
 async function openCode(c, years, n){ const s = syms().find(x => code(x)===c); if(s) return load(s); hint(`正在下載 ${c} ${n||''}`); try{ hint(`已下載 ${await addCode(c, years, n)} 根日線`) }catch(e){ hint(e.message) } }
+const symBack = () => { symEdit = false; $('nsug').hidden = true; symMenu(false); fillSyms() };   // 收起選單，欄位回到圖上這一檔
+$('symb').onclick = () => { const on = $('symlist').hidden; symBack(); if(on){ symMenu(true); $('symlist').querySelector('[aria-current]')?.scrollIntoView({block:'nearest'}) } };
+for(const k of ['code','cname']) $(k).onfocus = e => { nameList(); symMenu(false); e.target.select() };
+addEventListener('pointerdown', e => { if(!e.target.closest?.('#fadd,.dl') && (symEdit || !$('symlist').hidden)) symBack() }, true);
+for(const n of [$('fadd'), $('symlist'), $('nsug')]) n.addEventListener('keydown', e => {   // Esc 收起，上下鍵在選單裡移動
+  if(e.isComposing || e.keyCode===229) return; const u = [$('symlist'),$('nsug')].find(x => !x.hidden);
+  if(e.key==='Escape' && (u || symEdit)){ e.preventDefault(); e.stopPropagation(); symBack() }
+  else if(u && /^Arrow(Up|Down)$/.test(e.key)){ e.preventDefault(); e.stopPropagation(); const B = [...u.querySelectorAll('button')], i = B.indexOf(document.activeElement); B[Math.max(0, Math.min(B.length-1, i<0 ? Math.max(0, B.findIndex(x => x.ariaCurrent)) : i+(e.key==='ArrowDown'?1:-1)))].focus() }
+});
 $('fadd').onsubmit = async e => {
-  e.preventDefault(); const c = $('code').value.trim().toUpperCase(), er = $('aerr'), go = $('addgo'); if(!IX[c] && !/^\d{4,6}[A-Z]?$/.test(c)) return er.textContent = $('cname').value.trim() ? $('nsug').hidden ? '找不到這個名稱，請改用代號。' : '有好幾檔符合，請從清單選一檔。' : '請輸入股票代號或名稱，例如 2330 或台積電。';
-  go.disabled = true; er.textContent = '下載中，請稍候。'; try{ const k = await addCode(c, +$('years').value); $('dadd').close(); hint(`已下載 ${k} 根日線`) }catch(x){ er.textContent = x.message }finally{ go.disabled = false }
+  e.preventDefault(); const c = $('code').value.trim().toUpperCase(), n = $('cname').value.trim(), go = $('addgo'); if(!IX[c] && !/^\d{4,6}[A-Z]?$/.test(c)) return hint(n && n!==DEMO ? $('nsug').hidden ? '找不到這個名稱，請改用代號。' : '有好幾檔符合，請從清單選一檔。' : '請輸入股票代號或名稱，例如 2330 或台積電。');
+  $('nsug').hidden = true; go.disabled = true; const was = sym; try{ await openCode(c, 5, ((await nameList()).find(r => r[0]===c)||[])[1]) }finally{ go.disabled = false; if(sym!==was || code(sym)===c) symBack() }
 };
 $('fkey').onsubmit = async e => {
   e.preventDefault(); const k = $('akey').value.trim(); if(!k) return $('kerr').textContent = '請貼上金鑰。';
@@ -1592,7 +1609,6 @@ $('fkey').onsubmit = async e => {
 $('keydel').onclick = async () => { try{ await api('key', {method:'POST', body:''}); hasKey = false; due = {}; for(const k in quoteAt) delete quoteAt[k]; $('dkey').close(); live('已移除金鑰，改用盤後日線。'); pollQuotes() }catch(x){ $('kerr').textContent = x.message } };
 
 /* ---------- 上方按鈕 ---------- */
-$('sym').onchange = e => { if(!daily.length && sym!==DEMO){} const v = e.target.value; if(IX[v]){ $('sym').value = sym; return openCode(v, 5, IX[v]) } load(v) };
 $('iv').onclick = e => { if(dv && dv.step) dvStep(0); const v = e.target.dataset.v; if(v && !e.target.disabled){ pref.iv = v; savePref(); show() } };
 const tog = (id, k, f) => { const b = $(id), s = () => { b.setAttribute('aria-pressed', !!pref[k]); f && f(pref[k]) }; b.onclick = () => { pref[k] = !pref[k]; savePref(); s() }; s() };
 tog('log','log', v => { chart.priceScale('right').applyOptions({mode:v?1:0}); poke() });

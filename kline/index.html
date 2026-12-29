@@ -24,14 +24,15 @@ button:disabled{opacity:.35;cursor:default}
 <body>
 <style>
 header{grid-column:1/-1;display:flex;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--rule);overflow-x:auto}
-header>*{flex:none}header select{max-width:190px;font-weight:700;background:var(--bg)}
+header>*{flex:none}#fadd{display:flex;gap:4px}#fadd input{font-size:16px;font-weight:700;background:var(--bg)}#code{width:84px}#cname{width:128px;text-overflow:ellipsis}#symb{padding:0 8px;display:grid;place-items:center}#symb svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.dl{list-style:none;position:fixed;z-index:14;margin:0;padding:4px;min-width:230px;max-width:calc(100vw - 16px);overflow-y:auto;background:var(--bg);border:1px solid var(--rule);border-radius:10px;box-shadow:0 10px 34px #0006}.dl button{width:100%;text-align:left;border:0;padding:4px 10px;font-size:16px;display:flex;gap:10px}.dl button:focus-visible{background:var(--panel)}.dl b{min-width:52px;font-variant-numeric:tabular-nums}.dl [aria-current]{background:var(--acc);color:var(--onacc)}.dl .ln{border-bottom:1px solid var(--rule);margin-bottom:4px;padding-bottom:4px}
 .seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
 .gap{flex:1 0 0}
 .pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}.pri:hover{background:var(--acc);color:var(--onacc)}
 </style>
 <header>
-  <select id="sym" aria-label="商品"></select>
-  <button id="addb" class="pri">新增股票</button><button id="open">匯入 CSV</button>
+  <form id="fadd" autocomplete="off"><button type="button" id="symb" aria-expanded="false" aria-controls="symlist" aria-label="查過的清單" title="查過的清單"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button><input id="code" aria-label="股票代號" placeholder="股票代號" maxlength="8" spellcheck="false"><input id="cname" aria-label="股票名稱" placeholder="股票名稱" maxlength="20" spellcheck="false"><button class="pri" id="addgo" title="開啟這檔，並加進清單">新增</button></form>
+  <button id="open">匯入 CSV</button>
   <div class="seg" id="iv" role="group" aria-label="週期"><button data-v="D">日</button><button data-v="W">週</button><button data-v="M">月</button></div>
   <button id="log" aria-pressed="false" title="價格軸改用對數刻度">對數</button>
   <button id="latest" title="回到最新 K 棒">最新</button>
@@ -41,6 +42,7 @@ header>*{flex:none}header select{max-width:190px;font-weight:700;background:var(
   <button id="keep" aria-pressed="false" title="畫完後保留目前工具">連續畫</button>
   <button id="side" aria-pressed="false">畫線管理</button>
 </header>
+<ul id="symlist" class="dl" hidden></ul><ul id="nsug" class="dl" hidden></ul>
 <style>#inds{grid-column:1/-1;display:flex;gap:8px;padding:5px 10px;border-bottom:1px solid var(--rule);overflow-x:auto;scrollbar-width:none}#inds>*{flex:none}#inds button{min-height:32px}</style>
 <div id="inds" role="toolbar" aria-label="技術指標">
   <span class="ind"><button id="ma" aria-pressed="false" title="顯示或隱藏均線">均線</button><button data-pop="ma" aria-expanded="false" aria-label="均線 參數" title="均線 參數"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/></svg></button></span>
@@ -136,7 +138,7 @@ dialog select{display:block;width:100%;margin-top:4px;background:var(--bg)}
 #dv .hd{display:inline-block}#dv h3.y{color:var(--up)}#dv h3.n{color:var(--down)}.pl{display:inline-block;padding:1px 8px;border-radius:20px;font-size:14px;font-weight:600;background:var(--panel);white-space:nowrap}.pl.y{color:var(--up);background:color-mix(in srgb,var(--up) 12%,transparent)}.pl.n{color:var(--down);background:color-mix(in srgb,var(--down) 13%,transparent)}
 .tt{width:100%;border-collapse:collapse;margin:8px 0;font-size:14px}.tt th{font-weight:500;text-align:left;color:var(--mute);padding:5px 4px 5px 0;white-space:nowrap}.tt td{padding:4px 0}.tt tr+tr{border-top:1px solid var(--rule)}.kv td{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
 .ps{display:grid;grid-template-columns:auto auto auto;gap:4px 12px;background:var(--panel);border-radius:8px;padding:8px 12px;margin:8px 0}.ps small{display:block;font-size:13px;color:var(--mute)}.ps b{font-size:14px;font-variant-numeric:tabular-nums}.ps b.y{color:var(--up)}.ps b.n{color:var(--down)}
-.mx{grid-template-columns:1fr 1fr 1fr}#dgh ol{padding-left:22px;margin:0 0 14px;font-size:15px}#dgh li{margin:6px 0}#dgh a{color:var(--acc)}#nsug{list-style:none;margin:-6px 0 12px;padding:4px;border:1px solid var(--rule);border-radius:8px}#nsug button{width:100%;text-align:left;border:0;background:none;padding:8px}#nsug button:hover,#nsug button:focus-visible{background:var(--panel)}#dvb p{white-space:pre-line}[hidden]{display:none!important}
+.mx{grid-template-columns:1fr 1fr 1fr}#dgh ol{padding-left:22px;margin:0 0 14px;font-size:15px}#dgh li{margin:6px 0}#dgh a{color:var(--acc)}#dvb p{white-space:pre-line}[hidden]{display:none!important}
 #dv header h2,#ask header h2{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#dv header,#ask header{gap:2px;flex:none}#dv header button,#ask header button{min-height:32px;padding:0 7px;display:grid;place-items:center;flex:none}#dv header button[aria-pressed=true]:not(#dvask,#dvhist),#ask header button[aria-pressed=true]{background:none;color:inherit}
 #dv.max,#ask.max{left:8px!important;top:8px!important;right:8px;bottom:8px;width:auto;height:auto;max-height:none;z-index:14}#dv.min>:not(header),#ask.min>:not(header){display:none}#dv.min,#ask.min{height:auto!important;width:auto}#dv.min header,#ask.min header{margin:0}#dv.max header,#ask.max header{cursor:default}
 .rz{position:absolute;touch-action:none;right:0;bottom:0}.rz.r{top:40px;width:8px;cursor:ew-resize}.rz.b{left:0;height:8px;cursor:ns-resize}.rz.c{width:20px;height:20px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 55%,var(--mute) 55% 62%,transparent 62% 74%,var(--mute) 74% 81%,transparent 81%);border-radius:0 0 10px 0}.max .rz{display:none}
@@ -187,10 +189,6 @@ dialog select{display:block;width:100%;margin-top:4px;background:var(--bg)}
   <div id="err" role="alert"></div>
   <div class="row"><button class="pri">匯入</button><button type="button" id="cancel">取消</button><button type="button" id="delsym" style="margin-left:auto">移除目前商品</button></div>
 </form></dialog>
-<dialog id="dadd" aria-labelledby="at"><form id="fadd"><h2 id="at">新增股票</h2><p>上市、上櫃股票、ETF，以及加權指數（TAIEX）、台指期近（TXF，日盤；TXFN，含夜盤）都可以，會自動下載日線並持續更新，不需要金鑰。</p>
-  <div class="vpset" style="grid-template-columns:1fr 1fr"><label>股票代號<input id="code" placeholder="例如 2330" autocomplete="off" maxlength="8"></label><label>股票名稱<input id="cname" placeholder="例如 台積電" autocomplete="off" maxlength="20"></label></div><ul id="nsug" hidden></ul>
-  <label>下載期間<select id="years"><option value="1">1 年</option><option value="3">3 年</option><option value="5" selected>5 年</option><option value="10">10 年</option></select></label>
-  <div class="err" id="aerr" role="alert"></div><div class="row"><button class="pri" id="addgo">下載並開啟</button><button type="button" data-close>取消</button></div></form></dialog>
 <dialog id="dhold" aria-labelledby="ht"><form id="fhold"><h2 id="ht">我的持股</h2><p>只存在這個瀏覽器，不會上傳，也不會放進公開網址。<span class="man">重新匯入會取代整份持股。</span></p>
   <div class="man"><label>匯入持股檔<input type="file" id="h-file" accept=".md,.csv,.txt"></label>
   <label>或貼上持股表<textarea id="h-paste" placeholder="代號,股數,均價,停損&#10;2330,1000,2000,1900"></textarea></label>
