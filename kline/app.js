@@ -1082,7 +1082,7 @@ function taPatterns(atr){
   if(best) out.push(best);
   return out.filter(p => p.key>0 && (p.tg==null || p.tg>0)).sort((x,y) => y.sc-x.sc);
 }
-function taLevels(T, pat, lv){           // 把各種來源的價位合併，1.5% 內算同一區；愈多來源重疊愈重要
+function taLevels(T, pat, lv){           // 把各種來源的價位合併，1.5% 內算同一區；n 是來源名稱
   const c = bars.at(-1).c, S = [], add = (p, n, w = 1) => { if(p>0) S.push({p, n, w}) };
   if(lv){ add(lv.hi,'成交區上緣'); add(lv.vah,'成交區平均上緣'); add(lv.poc,'成交最密集區',2); add(lv.val,'成交區平均下緣'); add(lv.lo,'成交區下緣') }
   for(const q of taZig(.06).filter(q => !q.live).slice(-8)) add(q.p, q.h?'前波高點':'前波低點'); add(T.low20,'20 日低點'); add(Math.max(...bars.slice(-21,-1).map(b => b.h)),'20 日高點'); add(T.m60,'季線'); add(T.m240,'年線'); if(T.w20) add(T.w20.p,'週 EMA20'); if(T.w50) add(T.w50.p,'週 EMA50');
@@ -1090,6 +1090,13 @@ function taLevels(T, pat, lv){           // 把各種來源的價位合併，1.5
   const G = []; for(const s of S.sort((a,b) => a.p-b.p)){ const g = G.at(-1); if(g && s.p <= g.a*1.015 && (g.a<c)===(s.p<c)){ g.S.push(s); g.w += s.w } else G.push({a:s.p, S:[s], w:s.w}) }
   const R = G.map(g => ({p:g.S.reduce((x,s) => x+s.p*s.w,0)/g.w, w:g.w, n:[...new Set(g.S.sort((a,b) => b.w-a.w).map(s => s.n))].slice(0,3)}));
   return {dn:R.filter(r => r.p<=c).reverse().slice(0,4), up:R.filter(r => r.p>c).slice(0,4)};
+}
+function taNodes(A){                     // 近 250 天的成交大量區，只列出來參考，不影響操作價位（檢驗：trading/回測/2026-12-30_成交大量區支撐壓力.md）
+  const B = bars.slice(-250), c = bars.at(-1).c, lo = Math.min(...B.map(b => b.l)), S = A/4, n = Math.max(4, Math.ceil((Math.max(...B.map(b => b.h))-lo)/S)), g = Array(n).fill(0); let t = 0; if(!(A>0) || n>5000) return null;
+  for(const b of B){ const x = Math.min(n-1, Math.floor((b.l-lo)/S)), y = Math.max(x, Math.min(n-1, Math.ceil((b.h-lo)/S)-1)); for(let k = x; k <= y; k++) g[k] += b.v/(y-x+1); t += b.v }
+  if(!t) return null; const sum = k => g.slice(Math.max(0,k-2), k+3).reduce((x,y) => x+y,0), s = g.map((_,k) => sum(k)/(Math.min(n-1,k+2)-Math.max(0,k-2)+1)/(t/n));
+  const R = s.map((v,k) => ({v, k, p:lo+(k+.5)*S, r:sum(k)/t})).filter(q => q.v>=1.3 && !s.some((v,j) => Math.abs(j-q.k)<=4 && (v>q.v || v===q.v && j<q.k)));
+  return {up:R.filter(q => q.p>c).slice(0,3), dn:R.filter(q => q.p<=c).reverse().slice(0,3)};
 }
 function taPlan(T, pat, Z){              // 沒有持股時：方向、建倉範圍、停損與目標
   const c = bars.at(-1).c, a = T.atr, box = pat && pat.flat && !pat.st, mk = (lo, hi, stop, tg) => { const m = (lo+hi)/2; return {lo, hi, stop, tg, risk:Math.abs(m-stop)/m, rr:tg==null ? null : Math.abs(tg-m)/Math.abs(m-stop), here:c>=lo*.999&&c<=hi*1.001} };
@@ -1121,7 +1128,8 @@ const chipFrom = () => { const k = Object.keys(chips.d.fi||{}); return k.length 
 function taAnalyse(){
   const z = bars.length-1; if(z < 130) return {err:asof!=null ? '這天以前的日線不到 130 根，無法判斷趨勢與型態。請選晚一點的日期。' : '日線不到 130 根，資料太短，無法判斷趨勢與型態。請重新用「新增股票」下載 1 年以上。'};
   const F = taAdj(), T = taTrend(F, taClosed), c = bars[z].c, A = T.atr, ps = taPatterns(A), pat = ps[0]||null, Z = taLevels(T, pat, bars.some(b => b.v>0) ? pullLevels(bars, pref.pv).lv : null), g = taPlan(T, pat, Z), K = [5,20,60].map(taChip), h = asof!=null ? null : holdOf(sym);
-  const R = {T, pat, ps, Z, g, K, h, c, P:[], lines:{}}, add = (k, t, m, n, look, now, why, L = []) => { R.P.push({k, t, m, n, look, now, why}); R.lines[k] = L };
+  const N = taNodes(A), nt = a => a.map(q => `${S0(q.p)}（占 ${(q.r*100).toFixed(0)}%）`).join('、')||'沒有';
+  const R = {T, pat, ps, Z, g, K, h, c, vn:N&&[['上方',nt(N.up)],['下方',nt(N.dn)]], P:[], lines:{}}, add = (k, t, m, n, look, now, why, L = []) => { R.P.push({k, t, m, n, look, now, why}); R.lines[k] = L };
   const ln = (p, n, col, o = {}) => ({p, n, c:col, ...o}), W = (l, n) => l ? `${n} ${S0(l.p)}（${l.ok?'在線上':'已跌破'}${l.ok!==l.now?l.now?'，現價已站回，等收完確認':'，現價在線下，等收完確認':''}）` : `${n}：資料太短`;
   const slope = v => Math.abs(v)<.003 ? '走平' : v>0 ? '上揚' : '下彎', TX = {1:'偏多',0:'整理',[-1]:'偏空'};
   /* 1～3 趨勢 */
@@ -1145,8 +1153,8 @@ function taAnalyse(){
     pat ? [ln(pat.key, pat.chan ? (pat.key===pat.hi?'上緣':'下緣') : '關鍵價', '#ff7a00'), ln(pat.bad, pat.chan ? (pat.key===pat.hi?'下緣':'上緣') : '型態失敗', TAC.line), pat.tg&&pat.st&&ln(pat.tg,'等幅目標',TAC.tg)] : []);
   /* 6 支撐壓力 */
   const lt = r => `${S0(r.p)}（${r.n.join('、')}）`;
-  add('lv','支撐與壓力', !Z.dn[0]||!Z.up[0] ? ['–',Z.dn[0]?'上方沒有壓力':'下方沒有支撐','m'] : (Z.up[0].p-c) > (c-Z.dn[0].p)*1.5 ? ['▲','離支撐近','y'] : (c-Z.dn[0].p) > (Z.up[0].p-c)*1.5 ? ['▼','離壓力近','n'] : ['–','在中間','m'], 120, '把前波高低點、成交密集區和重要均線放在一起，1.5% 以內算同一區。越多來源重疊，那個價位越重要。',
-    `上方壓力：${Z.up.slice(0,3).map(lt).join('；')||'沒有明顯壓力'}。下方支撐：${Z.dn.slice(0,3).map(lt).join('；')||'沒有明顯支撐'}。`, '靠近支撐買、停損比較近；靠近壓力買，漲不上去就容易套牢。',
+  add('lv','支撐與壓力', !Z.dn[0]||!Z.up[0] ? ['–',Z.dn[0]?'上方沒有壓力':'下方沒有支撐','m'] : (Z.up[0].p-c) > (c-Z.dn[0].p)*1.5 ? ['▲','離支撐近','y'] : (c-Z.dn[0].p) > (Z.up[0].p-c)*1.5 ? ['▼','離壓力近','n'] : ['–','在中間','m'], 120, '把前波高低點、成交密集區和重要均線放在一起，1.5% 以內算同一區。這些價位適合拿來設停損、算風險，不代表到了就會反彈。',
+    `上方壓力：${Z.up.slice(0,3).map(lt).join('；')||'沒有明顯壓力'}。下方支撐：${Z.dn.slice(0,3).map(lt).join('；')||'沒有明顯支撐'}。${R.vn?`近 250 天成交大量區（只當參考，不影響操作價位）：上方 ${R.vn[0][1]}；下方 ${R.vn[1][1]}。`:''}`, '靠近支撐買、停損比較近；靠近壓力買，漲不上去就容易套牢。',
     [...Z.up.slice(0,3).map((r,i) => ln(r.p,'壓力'+(i+1),TAC.up)), ...Z.dn.slice(0,3).map((r,i) => ln(r.p,'支撐'+(i+1),TAC.dn))]);
   fzSteps(R, add, ln); (h ? taHold : taNew)(R, ln, add);
   if(R.fz){ const m = R.mix = fzMix(R, R.fz), p = R.P.at(-1); p.t = '操作計畫：'+m.h; p.m = [p.m[0]===m.p[0][1][0]?p.m[0]:'–', '綜合', m.t]; p.look = '把技術面、基本面和估值放在一起。風險先看技術面；估值只決定要不要續抱、買回或加碼。'; p.why = `${m.s}\n${p.why}` }
@@ -1196,7 +1204,7 @@ function taBody(R){                     // 結論卡：先結論，再三個週�
     ['操作', [...R.act.map(a => el('div', {className:'ac'}, el('div', {}, el('b', {textContent:a[0]}), el('span', {className:'pl '+a[2], textContent:a[1]})), p(a[3]))), ...(R.zone ? [hd(R.zone.t), kv(R.zone.r)] : []), ...(R.chk ? [p(R.chk,'dvh')] : [])]],
     ['趨勢籌碼', [el('table', {className:'tt'}, el('tr', {}, el('th'), el('th', {textContent:'技術面'}), el('th', {textContent:'籌碼面'})), row('短期（5 天）',T.short,R.K[0]), row('中期（20 天）',T.mid,R.K[1]), row('長期（60 天以上）',T.long,R.K[2]), el('tr', {}, el('th', {textContent:'型態'}), el('td', {colSpan:2, textContent:R.pn}))), ...(M ? [el('p', {}, el('b', {textContent:R.head+'。'}), R.sum)] : [])]],
     ...(M ? [['估值', [kv([['估值', J.vt], ...d.zone.v.map(x => [`${x.n} 分批價`, x.b.map(S0).join('／')]), ['不新建倉價', d.zone.v.map(x => x.no&&S0(x.no)).filter(Boolean).join('、')||'未設定'], ['期望值', d.exp ? `${S0(d.exp)}（${pct(J.up)}）` : '未提供'], ['ROIC 5 年中位數', d.roic==null ? '無法比較' : d.roic+'%'], ['自估 EPS 2027E／2028E', d.eps[0]==null ? '未提供' : `${d.eps[0]}／${d.eps[1]} 元`], ['報告更新日', d.date]])]]] : []),
-    ['價位', [el('ul', {className:'ld'}, ...L.map(l => { const d = el('i'); d.style.background = l.c||'var(--ink)'; return el('li', {className:l.now?'on':''}, d, el('span', {textContent:l.n}), el('b', {textContent:l.z?`${S0(l.z[0])}～${S0(l.z[1])}`:S0(l.p)}), el('small', {textContent:l.now?'':gap(l.p)})) }))]]];
+    ['價位', [el('ul', {className:'ld'}, ...L.map(l => { const d = el('i'); d.style.background = l.c||'var(--ink)'; return el('li', {className:l.now?'on':''}, d, el('span', {textContent:l.n}), el('b', {textContent:l.z?`${S0(l.z[0])}～${S0(l.z[1])}`:S0(l.p)}), el('small', {textContent:l.now?'':gap(l.p)})) })), ...(R.vn ? [hd('成交大量區（只當參考）'), kv(R.vn), p('近 250 天成交量最集中的價位，由近到遠；百分比是附近成交量占全部的比例。回測中當壓力只有小幅幫助，當支撐沒有，所以不影響操作價位。','dvh')] : [])]]];
   if(!T5.some(x => x[0]===taTab)) taTab = '重點'; const pick = n => { taTab = n; for(const b of nav.children) b.setAttribute('aria-selected', b.textContent===n); for(const x of pan.children) x.classList.toggle('on', x.dataset.t===n); $('dvb').scrollTop = 0 };
   const nav = el('div', {className:'tb', role:'tablist'}, ...T5.map(x => el('button', {type:'button', role:'tab', textContent:x[0], onclick:() => pick(x[0])}))), pan = el('div', {className:'tps'}, ...T5.map(x => { const e = el('section', {className:'tp'}, el('h4', {className:'tpn', textContent:x[0]}), ...x[1]); e.dataset.t = x[0]; return e }));
   pick(taTab); const go = pan.querySelector('.go'); go.title = '看操作細節'; go.onclick = () => pick('操作');
